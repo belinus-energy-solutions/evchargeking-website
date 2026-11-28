@@ -642,3 +642,6 @@ label.f input.bad{border-color:var(--bad)!important;box-shadow:0 0 0 3px color-m
 .sp-box:empty{display:none}
 .sp-box .sp-name{font-weight:600;width:100%}
 .sp-box .note{margin:0}
+/* mobile go-live fixes: no iOS zoom on focus, bigger tap targets, toast never over the cart button */
+@media (max-width:640px){label.f input,label.f select,label.f textarea{font-size:16px}.seg button{min-height:40px}.toast{bottom:auto;top:84px;transform:translateX(-50%) translateY(-220%)}.toast.show{transform:translateX(-50%)}.linkbtn{padding:8px 0}}
+@media (max-width:420px){.paygrid{grid-template-columns:1fr}}
