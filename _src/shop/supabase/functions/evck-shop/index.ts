@@ -13,7 +13,9 @@
 //   MOLLIE_API_KEY    Mollie key. Without it the service runs its own payment simulator.
 //                     A live key ("live_...") is REFUSED unless EVCK_ALLOW_LIVE=1, so the preview can never take real money.
 //   EVCK_ALLOW_LIVE   set to 1 only at go-live.
-// Not done here yet: order in Odoo, e-mails (Mailgun), portal account. Hooks are marked TODO in onPaid().
+//   ODOO_URL, ODOO_DB, ODOO_USER, ODOO_API_KEY   Odoo API user (evck.odoo.com). Paid orders go to Odoo (see odooOrder).
+//   POST /odoo-preview {token}  what would be created in Odoo (writes nothing) · POST /odoo-retry {token}  retry a failed hand-over
+// Not done here yet: e-mails (Mailgun), portal account. Hooks are marked TODO in onPaid().
 // Deploy with verify_jwt = false (public endpoint; it does its own validation).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -36,6 +38,21 @@ const ALLOW_LIVE = Deno.env.get("EVCK_ALLOW_LIVE") === "1";
 const FN_URL = `${Deno.env.get("SUPABASE_URL")}/functions/v1/evck-shop`;
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
+// ---- Odoo (evck.odoo.com) over JSON-RPC. Secrets: ODOO_URL, ODOO_DB, ODOO_USER, ODOO_API_KEY.
+const ODOO = { url: (Deno.env.get("ODOO_URL") || "").replace(/\/+$/, ""), db: Deno.env.get("ODOO_DB") || "", user: Deno.env.get("ODOO_USER") || "", key: Deno.env.get("ODOO_API_KEY") || "" };
+let odooUid: number | null = null;
+async function odooRpc(service: string, method: string, args: unknown[]) {
+  const r = await fetch(ODOO.url + "/jsonrpc", { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({ jsonrpc: "2.0", method: "call", id: Date.now(), params: { service, method, args } }) });
+  const j = await r.json();
+  if (j.error) throw new Error("odoo: " + (j.error.data?.message || j.error.message));
+  return j.result;
+}
+async function odooUidGet() { if (odooUid) return odooUid; odooUid = await odooRpc("common", "authenticate", [ODOO.db, ODOO.user, ODOO.key, {}]) || null; return odooUid; }
+async function odoo(model: string, method: string, args: unknown[], kw: Record<string, unknown> = {}) {
+  const uid = await odooUidGet(); if (!uid) throw new Error("odoo: login refused");
+  return odooRpc("object", "execute_kw", [ODOO.db, uid, ODOO.key, model, method, args, kw]);
+}
 const cors = (req: Request) => {
   const o = req.headers.get("origin") || "";
   return { "Access-Control-Allow-Origin": ORIGINS.includes(o) ? o : ORIGINS[0], "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
@@ -112,9 +129,110 @@ async function setStatus(o: any, status: string, extra: Record<string, unknown> 
   if (status === "paid") await onPaid(o);
 }
 async function onPaid(o: any) {
-  // TODO (next steps, each needs its own secret): create the order in the EVChargeking Odoo, send the confirmation
-  // e-mail through Mailgun, create the customer's account in the service portal. Until then the order is only stored here.
-  await addEvent(o.id, { note: "paid: Odoo order, e-mail and portal account not connected yet" });
+  // Odoo first; a failure here never undoes the payment: it is logged on the order and can be retried with /odoo-retry.
+  try { const { data: fresh } = await db.from("evck_orders").select("*").eq("id", o.id).single(); await odooOrder(fresh || o); } catch (e) { console.error(e); await addEvent(o.id, { odoo_error: String((e as Error).message).slice(0, 300) }); }
+  // TODO: confirmation e-mail through Mailgun, customer account in the service portal.
+}
+
+// ---------- paid order -> Odoo (evck.odoo.com, company EVChargeking) ----------
+// Test orders (Mollie test key or simulator) stay QUOTATIONS marked "TEST – niet leveren": no manufacturing, no label, no stock move.
+// Live orders are confirmed (action_confirm), which starts the normal flow: manufacturing order, delivery, Sendcloud label.
+const CARRIER = { home: 4, pickup: 6 };     // delivery.carrier: 4 "DPD Shipping", 6 "DPD Pickup Point"
+const TEAM_WEBSITE = 2;
+const OLANG: Record<string, string> = { nl: "nl_NL", fr: "fr_FR", en: "en_US" };
+const EN = { context: { lang: "en_US" } };
+const norm = (x: unknown) => String(x ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+let ODOO_CACHE: { countries?: Record<string, number> } = {};
+// languages active in the EVChargeking Odoo: en_US, fr_FR, nl_NL (the other site languages use English documents)
+const oLang = async (l: string) => OLANG[l] || "en_US";
+async function oCountry(code: string) {
+  if (!ODOO_CACHE.countries) ODOO_CACHE.countries = Object.fromEntries((await odoo("res.country", "search_read", [[]], { fields: ["code"] })).map((r: any) => [r.code, r.id]));
+  const id = ODOO_CACHE.countries[code]; if (!id) throw new Error("odoo: unknown country " + code); return id;
+}
+// catalogue product = Odoo product.template id; the chosen options are its attributes (variant or no-variant)
+async function oProduct(tmpl: number, options: string[]) {
+  const C = await cat(), p = C.products[tmpl];
+  const ptav = await odoo("product.template.attribute.value", "search_read", [[["product_tmpl_id", "=", tmpl]]], { fields: ["name", "attribute_id", "ptav_active"], ...EN });
+  const attrIds = [...new Set(ptav.map((v: any) => v.attribute_id[0]))];
+  const attrs = attrIds.length ? await odoo("product.attribute", "read", [attrIds], { fields: ["name", "create_variant"], ...EN }) : [];
+  const byId = Object.fromEntries(attrs.map((a: any) => [a.id, a]));
+  const variant: number[] = [], noVariant: number[] = [];
+  // options come in the catalogue's attribute order; the attribute names are in the source data, the values in the catalogue
+  const src = (p?.a || []).map((vals, i) => ({ i, labels: vals.map((v) => v.l) }));
+  options.forEach((label, i) => {
+    const hits = ptav.filter((v: any) => v.ptav_active !== false && norm(v.name) === norm(label) && src[i]?.labels.some((l) => norm(l) === norm(label)));
+    // when the same value name exists for two attributes, keep the attribute that holds all of this option's alternatives
+    const pick = hits.length <= 1 ? hits[0] : hits.find((h: any) => src[i].labels.every((l) => ptav.some((v: any) => v.attribute_id[0] === h.attribute_id[0] && norm(v.name) === norm(l))));
+    if (!pick) throw new Error(`odoo: option "${label}" not found on product ${tmpl}`);
+    (byId[pick.attribute_id[0]]?.create_variant === "no_variant" ? noVariant : variant).push(pick.id);
+  });
+  const dom: unknown[] = [["product_tmpl_id", "=", tmpl]]; for (const id of variant) dom.push(["product_template_attribute_value_ids", "=", id]);
+  const prods = await odoo("product.product", "search_read", [dom], { fields: ["display_name", "product_template_attribute_value_ids"], limit: 5, ...EN });
+  const prod = prods.find((x: any) => x.product_template_attribute_value_ids.filter((id: number) => !noVariant.includes(id)).length === variant.length) || (variant.length === 0 ? prods[0] : null);
+  if (!prod) throw new Error(`odoo: no variant of product ${tmpl} for ${options.join(" / ")}`);
+  return { product_id: prod.id, display: prod.display_name, noVariant };
+}
+async function odooPlan(o: any) {
+  const q = o.totals || {}, c = o.customer || {}, test = !!o.test, company = q.buyer === "company";
+  const country = await oCountry(o.country), lang = await oLang(o.lang);
+  const person = `${c.first} ${c.last}`.trim();
+  const lines = [];
+  for (const l of o.items || []) { const pr = await oProduct(Number(l.pid), l.options || []); lines.push({ ...pr, qty: l.qty, price_unit: l.unitEx, name_hint: l.name }); }
+  const deliv = q.deliv === "pickup" ? "pickup" : "home";
+  const [carrier] = await odoo("delivery.carrier", "read", [[CARRIER[deliv]]], { fields: ["name", "product_id"], ...EN });
+  const pt = q.point;
+  const ship = deliv === "pickup" && pt
+    ? { name: person, street: `${pt.street} ${pt.house_number}`.trim(), zip: pt.postal_code, city: pt.city }
+    : { name: person, street: c.street, zip: c.zip, city: c.city };
+  return {
+    test, ref: `${test ? "TEST – niet leveren · " : ""}${o.number}`, lang, country,
+    partner: { name: company ? c.company : person, is_company: company, vat: company && q.vat ? q.vat : false, email: o.email, phone: c.phone || false, street: c.street, zip: c.zip, city: c.city, country_id: country, lang },
+    contact: company ? { name: person, type: "contact", email: o.email, phone: c.phone || false } : null,
+    shipping: { ...ship, type: "delivery", email: o.email, phone: c.phone || false, country_id: country },
+    carrier: { id: CARRIER[deliv], name: carrier.name, product_id: carrier.product_id[0], price_unit: q.ship || 0 },
+    lines, point: deliv === "pickup" && pt ? odooPoint(pt) : null,
+    payment: { provider: o.provider, mollie_id: o.mollie_id || null, method: o.pay_method || null, amount: Number(o.amount) },
+  };
+}
+// the same shape as the pickup points that the Odoo Sendcloud module stores today (sale.order.access_point_address)
+function odooPoint(p: any) {
+  const addr = `${p.street} ${p.house_number}`.trim();
+  return { ...p, address: `${addr}, ${p.city} (${p.postal_code})`, is_active: true, carrier_name: String(p.carrier || "").toUpperCase(), operating_carrier_code: p.carrier, operating_carrier_name: String(p.carrier || "").toUpperCase(),
+    extra_data: { shop_type: p.shop_type }, pick_up_point_name: p.name, pick_up_point_address: addr, pick_up_point_town: p.city, pick_up_point_postal_code: p.postal_code, pick_up_point_country: p.country, pick_up_point_state: null };
+}
+async function odooOrder(o: any) {
+  if (!ODOO.key) { await addEvent(o.id, { note: "Odoo not configured" }); return null; }
+  const { data: cur } = await db.from("evck_orders").select("odoo_id").eq("id", o.id).single();
+  if (cur?.odoo_id) return cur.odoo_id;                                  // never twice
+  const P = await odooPlan(o);
+  // customer: re-use the contact with this e-mail, else create it
+  const found = await odoo("res.partner", "search_read", [[["email", "=ilike", o.email], ["parent_id", "=", false], ["type", "=", "contact"]]], { fields: ["id", "street", "zip", "city", "country_id", "vat"], limit: 1, order: "id desc" });
+  let partner: number, invoice: number;
+  if (found.length) {
+    partner = found[0].id;
+    const same = norm(found[0].street) === norm(P.partner.street) && norm(found[0].zip) === norm(P.partner.zip) && found[0].country_id?.[0] === P.country && (!P.partner.vat || norm(found[0].vat) === norm(P.partner.vat));
+    invoice = same ? partner : await odoo("res.partner", "create", [{ ...P.partner, type: "invoice", parent_id: partner, is_company: false, name: P.partner.name }]);
+  } else { partner = await odoo("res.partner", "create", [P.partner]); invoice = partner; }
+  if (P.contact && !found.length) await odoo("res.partner", "create", [{ ...P.contact, parent_id: partner }]);
+  const shipping = await odoo("res.partner", "create", [{ ...P.shipping, parent_id: partner }]);
+  const vals: Record<string, unknown> = {
+    partner_id: partner, partner_invoice_id: invoice, partner_shipping_id: shipping, team_id: TEAM_WEBSITE, client_order_ref: P.ref,
+    carrier_id: P.carrier.id, payment_term_id: 1,
+    order_line: [
+      ...P.lines.map((l) => [0, 0, { product_id: l.product_id, product_uom_qty: l.qty, price_unit: l.price_unit, ...(l.noVariant.length ? { product_no_variant_attribute_value_ids: [[6, 0, l.noVariant]] } : {}) }]),
+      [0, 0, { product_id: P.carrier.product_id, name: P.carrier.name, product_uom_qty: 1, price_unit: P.carrier.price_unit, is_delivery: true }],
+    ],
+  };
+  if (P.point) vals.access_point_address = P.point;
+  const so = await odoo("sale.order", "create", [vals], { context: { lang: P.lang } });
+  await db.from("evck_orders").update({ odoo_id: so }).eq("id", o.id);
+  const [rec] = await odoo("sale.order", "read", [[so]], { fields: ["name", "amount_total"] });
+  const pay = P.payment.mollie_id ? `Mollie ${P.payment.mollie_id}${P.payment.method ? " (" + P.payment.method + ")" : ""}` : `${P.payment.provider}`;
+  await odoo("sale.order", "message_post", [[so]], { body: `Webshop ${o.number} – betaald via ${pay}: € ${P.payment.amount.toFixed(2)}${P.test ? ". TESTBESTELLING – niet leveren, mag verwijderd worden." : "."}`, message_type: "comment", subtype_xmlid: "mail.mt_note" });
+  if (!P.test) await odoo("sale.order", "action_confirm", [[so]]);
+  await addEvent(o.id, { odoo: rec?.name, odoo_total: rec?.amount_total, confirmed: !P.test });
+  if (rec && Math.abs(Number(rec.amount_total) - P.payment.amount) > 0.02) await addEvent(o.id, { odoo_warning: `Odoo total ${rec.amount_total} differs from paid ${P.payment.amount}` });
+  return so;
 }
 
 async function createOrder(req: Request, b: any) {
@@ -195,6 +313,13 @@ Deno.serve(async (req) => {
       return json(req, { valid: await viesValid(country, vat) });
     }
     if (path === "/order") return json(req, await createOrder(req, b));
+    if (path === "/odoo-preview" || path === "/odoo-retry") {
+      const { data: o } = await db.from("evck_orders").select("*").eq("token", str(b.token, 60)).maybeSingle();
+      if (!o) throw new Bad("not_found");
+      if (path === "/odoo-preview") return json(req, await odooPlan(o));
+      if (o.status !== "paid") throw new Bad("not_paid");
+      return json(req, { odoo_id: await odooOrder(o) });
+    }
     if (path === "/simulate") {
       const { data: o } = await db.from("evck_orders").select("*").eq("token", str(b.token, 60)).maybeSingle();
       if (!o) throw new Bad("not_found");
