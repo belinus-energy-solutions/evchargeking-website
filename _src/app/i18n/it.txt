@@ -235,7 +235,12 @@ U:country§Paese
 U:co3§Spedizione
 U:home§{c} consegna a domicilio
 U:pickup§{c} punto di ritiro
-U:pickup_d§scelga il punto dopo il pagamento
+U:pickup_d§scelga il punto di ritiro sulla mappa
+U:sp_choose§Scegli un punto di ritiro
+U:sp_change§Cambia punto di ritiro
+U:sp_none§Scelga il punto di ritiro prima di inviare l'ordine.
+U:sp_err§Non è stato possibile caricare la mappa dei punti di ritiro. Riprovi oppure scelga la consegna a domicilio.
+U:sp_at§Punto di ritiro
 U:free§Gratis
 U:co4§Pagamento
 U:pay_note§I pagamenti avvengono tramite Mollie. Lei conferma nell'app della sua banca o del suo wallet.

@@ -262,7 +262,12 @@ U:country§Country
 U:co3§Delivery
 U:home§{c} home delivery
 U:pickup§{c} Pickup point
-U:pickup_d§choose the point after paying
+U:pickup_d§choose your pickup point on the map
+U:sp_choose§Choose a pickup point
+U:sp_change§Change pickup point
+U:sp_none§Choose your pickup point before you place the order.
+U:sp_err§The map of pickup points could not be loaded. Try again, or choose home delivery.
+U:sp_at§Pickup point
 U:free§Free
 U:co4§Payment
 U:pay_note§Payments run through Mollie. You confirm in your bank or wallet app.

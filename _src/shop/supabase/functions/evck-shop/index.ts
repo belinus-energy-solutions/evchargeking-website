@@ -128,12 +128,25 @@ async function createOrder(req: Request, b: any) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(cust.email)) throw new Bad("email");
   if (b.terms !== true) throw new Bad("terms");
   const lang = LANGS.includes(b.lang) ? b.lang : "en";
+  // pickup point chosen in the checkout with the Sendcloud picker. Same shape that Odoo keeps in sale.order.access_point_address.
+  let point: Record<string, unknown> | null = null;
+  if (q.deliv === "pickup") {
+    const sp = (b.point && typeof b.point === "object") ? b.point : {};
+    const id = Number(sp.id);
+    if (!Number.isInteger(id) || id <= 0 || str(sp.country, 2).toUpperCase() !== q.country || !str(sp.name)) throw new Bad("point");
+    const hours: Record<string, string[]> = {};
+    const ft = (sp.formatted_opening_times && typeof sp.formatted_opening_times === "object") ? sp.formatted_opening_times : {};
+    for (const d of ["0", "1", "2", "3", "4", "5", "6"]) hours[d] = (Array.isArray(ft[d]) ? ft[d] : []).slice(0, 4).map((x: unknown) => str(x, 20));
+    point = { id, code: str(sp.code, 40), name: str(sp.name, 120), carrier: str(sp.carrier, 30).toLowerCase(), street: str(sp.street, 120), house_number: str(sp.house_number, 20),
+      postal_code: str(sp.postal_code, 20), city: str(sp.city, 80), country: q.country, latitude: str(sp.latitude, 20), longitude: str(sp.longitude, 20),
+      shop_type: sp.shop_type == null ? null : str(sp.shop_type, 30), general_shop_type: sp.general_shop_type == null ? null : str(sp.general_shop_type, 30), formatted_opening_times: hours };
+  }
   const origin = req.headers.get("origin") || ""; const site = ORIGINS.includes(origin) ? origin : ORIGINS[0];
   if (MOLLIE && !MOLLIE.startsWith("test_") && !ALLOW_LIVE) throw new Bad("live_key_refused", "A live Mollie key is set but live payments are not switched on.");
   const provider = MOLLIE ? "mollie" : "simulator", test = !(MOLLIE.startsWith("live_") && ALLOW_LIVE);
   const token = hex(20); let number = orderNumber(), row: any = null;
   for (let i = 0; i < 4 && !row; i++) {
-    const { data, error } = await db.from("evck_orders").insert({ number, token, status: "open", provider, test, amount: q.total, currency: "EUR", lang, country: q.country, buyer: q.buyer, email: cust.email, customer: cust, items: q.lines, totals: q, pay_choice: str(b.pay, 30) }).select().single();
+    const { data, error } = await db.from("evck_orders").insert({ number, token, status: "open", provider, test, amount: q.total, currency: "EUR", lang, country: q.country, buyer: q.buyer, email: cust.email, customer: cust, items: q.lines, totals: { ...q, point }, pay_choice: str(b.pay, 30) }).select().single();
     if (error) { if (String(error.message).includes("duplicate")) { number = orderNumber(); continue; } throw new Error(error.message); }
     row = data;
   }
@@ -157,7 +170,8 @@ async function statusOf(token: string) {
   const { data: o } = await db.from("evck_orders").select("*").eq("token", token).maybeSingle();
   if (!o) throw new Bad("not_found");
   let status = o.status; if (o.provider === "mollie" && ["open", "pending"].includes(o.status)) status = await syncMollie(o);
-  return { number: o.number, status, provider: o.provider, test: o.test, total: Number(o.amount), currency: o.currency, lang: o.lang, country: o.country, lines: (o.items || []).map((l: any) => ({ pid: l.pid, name: l.name, options: l.options, qty: l.qty })), email: String(o.email).replace(/^(.).*(@.*)$/, "$1***$2") };
+  return { number: o.number, status, provider: o.provider, test: o.test, total: Number(o.amount), currency: o.currency, lang: o.lang, country: o.country, lines: (o.items || []).map((l: any) => ({ pid: l.pid, name: l.name, options: l.options, qty: l.qty })),
+    point: o.totals?.point ? { name: o.totals.point.name, street: o.totals.point.street, house_number: o.totals.point.house_number, postal_code: o.totals.point.postal_code, city: o.totals.point.city } : null, email: String(o.email).replace(/^(.).*(@.*)$/, "$1***$2") };
 }
 
 Deno.serve(async (req) => {

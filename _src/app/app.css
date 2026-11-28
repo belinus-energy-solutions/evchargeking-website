@@ -636,3 +636,9 @@ label.f input.bad{border-color:var(--bad)!important;box-shadow:0 0 0 3px color-m
 .langrow:hover{color:var(--blue);padding-left:26px}
 .langrow[aria-pressed="true"]{color:var(--blue);background:var(--blue-soft)}
 .langrow[aria-pressed="true"] small{color:var(--blue)}
+
+/* pickup point chosen in the checkout (Sendcloud) */
+.sp-box{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:8px}
+.sp-box:empty{display:none}
+.sp-box .sp-name{font-weight:600;width:100%}
+.sp-box .note{margin:0}

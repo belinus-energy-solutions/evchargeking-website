@@ -235,7 +235,12 @@ U:country§País
 U:co3§Envio
 U:home§{c} entrega ao domicílio
 U:pickup§{c} ponto de recolha
-U:pickup_d§escolha o ponto depois de pagar
+U:pickup_d§escolha o seu ponto de recolha no mapa
+U:sp_choose§Escolher um ponto de recolha
+U:sp_change§Mudar de ponto de recolha
+U:sp_none§Escolha o seu ponto de recolha antes de fazer a encomenda.
+U:sp_err§Não foi possível carregar o mapa dos pontos de recolha. Tente de novo ou escolha a entrega ao domicílio.
+U:sp_at§Ponto de recolha
 U:free§Grátis
 U:co4§Pagamento
 U:pay_note§Os pagamentos são processados pela Mollie. Confirma na aplicação do seu banco ou da sua carteira digital.

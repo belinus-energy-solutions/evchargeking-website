@@ -235,7 +235,12 @@ U:country§Land
 U:co3§Lieferung
 U:home§{c} Lieferung nach Hause
 U:pickup§{c} Abholpunkt
-U:pickup_d§den Abholpunkt wählen Sie nach der Zahlung
+U:pickup_d§den Abholpunkt wählen Sie auf der Karte
+U:sp_choose§Abholpunkt wählen
+U:sp_change§Anderen Abholpunkt wählen
+U:sp_none§Wählen Sie Ihren Abholpunkt, bevor Sie die Bestellung aufgeben.
+U:sp_err§Die Karte mit den Abholpunkten konnte nicht geladen werden. Versuchen Sie es erneut oder wählen Sie die Lieferung nach Hause.
+U:sp_at§Abholpunkt
 U:free§Kostenlos
 U:co4§Zahlung
 U:pay_note§Zahlungen laufen über Mollie. Sie bestätigen in Ihrer Bank- oder Wallet-App.
