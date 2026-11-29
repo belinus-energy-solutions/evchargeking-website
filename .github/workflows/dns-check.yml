@@ -10,7 +10,8 @@ jobs:
     steps:
       - name: Compare
         run: |
-          sudo apt-get -qq install -y dnsutils > /dev/null
+          sudo apt-get -qq install -y dnsutils whois > /dev/null
+          echo "################ registrar"; whois evchargeking.com | grep -iE '^ *(Registrar|Registrar URL|Registrar IANA|Creation Date|Registry Expiry|Domain Status|DNSSEC|Name Server):' | sort -u
           for ns in kiki.bunny.net 1.1.1.1; do
             echo "################ $ns"
             for n in evchargeking.com www.evchargeking.com old.evchargeking.com google._domainkey.evchargeking.com _dmarc.evchargeking.com mg.evchargeking.com email._domainkey.mg.evchargeking.com email.mg.evchargeking.com; do
