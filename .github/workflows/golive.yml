@@ -45,14 +45,17 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, urllib.request, urllib.error
           KEY, DOMAIN, ZONE = os.environ["BUNNY_API_KEY"], os.environ["DOMAIN"], os.environ["ZONE_NAME"]
           def api(method, path, body=None):
               req = urllib.request.Request("https://api.bunny.net" + path, method=method, data=None if body is None else json.dumps(body).encode(),
                                            headers={"AccessKey": KEY, "Content-Type": "application/json", "Accept": "application/json"})
-              with urllib.request.urlopen(req, timeout=30) as r:
-                  t = r.read().decode() or "null"
-                  return json.loads(t)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      t = r.read().decode() or "null"
+                      return json.loads(t)
+              except urllib.error.HTTPError as e:
+                  raise SystemExit(f"Bunny API {method} {path}: {e.code} {e.read().decode()[:400]}")
           items = lambda d: d.get("Items", d) if isinstance(d, dict) else d
           pz = next(z for z in items(api("GET", "/pullzone?page=1&perPage=1000")) if z["Name"] == ZONE)
           dz = next(z for z in items(api("GET", "/dnszone?page=1&perPage=1000")) if z["Domain"] == DOMAIN)
