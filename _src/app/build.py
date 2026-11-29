@@ -12,7 +12,8 @@ import asyncio, hashlib, html, http.server, json, os, re, shutil, socketserver, 
 from pathlib import Path
 from playwright.async_api import async_playwright
 
-LIVE = "--live" in sys.argv
+# --live, or the marker file _src/app/LIVE (written by the go-live workflow once evchargeking.com points at Bunny)
+LIVE = "--live" in sys.argv or (Path(__file__).resolve().parent / "LIVE").exists()
 # Addresses in the pages (canonical, share images) must point at where the site really is.
 SITE = "https://evchargeking.com" if LIVE else "https://evchargeking-website.b-cdn.net"
 # Google Tag Manager container of the live shop (holds Analytics, Ads, Meta and LinkedIn tags). Go-live build only.

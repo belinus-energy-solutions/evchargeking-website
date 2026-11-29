@@ -1,0 +1,132 @@
+name: Go-live watch (evchargeking.com on Bunny)
+
+# Runs every 10 minutes. Steps, all safe to repeat:
+#  1. prepare  - in the Bunny DNS zone of evchargeking.com, the main domain and www point at the website's pull zone,
+#                and the pull zone answers for evchargeking.com and www.evchargeking.com. While the domain is still
+#                served by Cloudflare this changes nothing for visitors (the Bunny zone gets no queries).
+#  2. detect   - asks public DNS (Google and Cloudflare resolvers) whether the nameservers of evchargeking.com are Bunny's.
+#  3. go live  - once they are: free certificates + forced HTTPS for both names, then the live build
+#                (indexable, canonical https://evchargeking.com, tags on) is committed with the marker _src/app/LIVE
+#                and the normal deploy workflow publishes it. After that, every later build is a live build.
+# Run it by hand (Actions > this workflow > Run) with "force" to go live without waiting for the DNS check.
+# Needs the organisation secret BUNNY_API_KEY (same as the deploy workflow).
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Go live now, even if the DNS check does not see Bunny yet"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: golive-evchargeking
+  cancel-in-progress: false
+
+env:
+  DOMAIN: "evchargeking.com"
+  ZONE_NAME: "evchargeking-website"
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare Bunny (DNS records and hostnames)
+        env:
+          BUNNY_API_KEY: ${{ secrets.BUNNY_API_KEY }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, urllib.request
+          KEY, DOMAIN, ZONE = os.environ["BUNNY_API_KEY"], os.environ["DOMAIN"], os.environ["ZONE_NAME"]
+          def api(method, path, body=None):
+              req = urllib.request.Request("https://api.bunny.net" + path, method=method, data=None if body is None else json.dumps(body).encode(),
+                                           headers={"AccessKey": KEY, "Content-Type": "application/json", "Accept": "application/json"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  t = r.read().decode() or "null"
+                  return json.loads(t)
+          items = lambda d: d.get("Items", d) if isinstance(d, dict) else d
+          pz = next(z for z in items(api("GET", "/pullzone?page=1&perPage=1000")) if z["Name"] == ZONE)
+          dz = next(z for z in items(api("GET", "/dnszone?page=1&perPage=1000")) if z["Domain"] == DOMAIN)
+          zone = api("GET", f"/dnszone/{dz['Id']}")
+          out = {"pullzone": pz["Id"], "dnszone": dz["Id"]}
+          for name in ["", "www"]:
+              recs = [r for r in zone["Records"] if r["Name"] == name]
+              has_pz = any(r["Type"] == 7 and r.get("LinkName") in (pz["Name"], str(pz["Id"])) or (r["Type"] == 7 and r.get("PullZoneId") == pz["Id"]) for r in recs)
+              for r in recs:
+                  if r["Type"] in (0, 1, 2):              # A, AAAA, CNAME: the old Cloudflare addresses
+                      api("DELETE", f"/dnszone/{dz['Id']}/records/{r['Id']}"); out.setdefault("removed", []).append(f"{name or '@'} type {r['Type']} {r['Value']}")
+              if not has_pz:
+                  api("PUT", f"/dnszone/{dz['Id']}/records", {"Type": 7, "Name": name, "Value": "", "PullZoneId": pz["Id"], "Ttl": 300})
+                  out.setdefault("added", []).append(f"{name or '@'} -> pull zone {pz['Name']}")
+          have = {h["Value"].lower() for h in pz.get("Hostnames", [])}
+          for host in [DOMAIN, "www." + DOMAIN]:
+              if host not in have:
+                  api("POST", f"/pullzone/{pz['Id']}/addHostname", {"Hostname": host}); out.setdefault("hostnames", []).append(host)
+          print(json.dumps(out, indent=1))
+          open(os.environ["GITHUB_ENV"], "a").write(f"PULLZONE_ID={pz['Id']}\n")
+          PY
+
+      - name: Detect whether evchargeking.com is served by Bunny
+        id: dns
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, urllib.request
+          d = os.environ["DOMAIN"]; seen = []
+          for u in [f"https://dns.google/resolve?name={d}&type=NS", f"https://cloudflare-dns.com/dns-query?name={d}&type=NS"]:
+              try:
+                  r = urllib.request.Request(u, headers={"Accept": "application/dns-json"})
+                  seen += [a["data"].rstrip(".").lower() for a in json.load(urllib.request.urlopen(r, timeout=15)).get("Answer", []) if a.get("type") == 2]
+              except Exception as e:
+                  print(f"resolver error: {e}")
+          on = bool(seen) and all(s.endswith("bunny.net") for s in seen)
+          print(f"Nameservers of {d}: {', '.join(sorted(set(seen))) or 'none'} -> {'BUNNY' if on else 'not Bunny yet'}")
+          open(os.environ["GITHUB_OUTPUT"], "a").write(f"bunny={'yes' if on else 'no'}\n")
+          PY
+
+      - name: Certificates and HTTPS
+        if: steps.dns.outputs.bunny == 'yes' || inputs.force
+        env:
+          BUNNY_API_KEY: ${{ secrets.BUNNY_API_KEY }}
+        run: |
+          set -uo pipefail
+          for h in "$DOMAIN" "www.$DOMAIN"; do
+            has=$(curl -fsS -H "AccessKey: $BUNNY_API_KEY" "https://api.bunny.net/pullzone/$PULLZONE_ID" | python3 -c "import json,sys;print(any(x['Value'].lower()=='$h' and x.get('HasCertificate') for x in json.load(sys.stdin).get('Hostnames',[])))")
+            if [ "$has" = True ]; then echo "certificate $h: already present"; continue; fi
+            ok=no
+            for i in 1 2 3 4 5; do
+              if curl -fsS -H "AccessKey: $BUNNY_API_KEY" "https://api.bunny.net/pullzone/loadFreeCertificate?hostname=$h" > /dev/null; then ok=yes; break; fi
+              sleep 30
+            done
+            echo "certificate $h: $ok" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$ok" = yes ]; then
+              curl -fsS -X POST -H "AccessKey: $BUNNY_API_KEY" -H "Content-Type: application/json" "https://api.bunny.net/pullzone/$PULLZONE_ID/setForceSSL" -d "{\"Hostname\":\"$h\",\"ForceSSL\":true}" > /dev/null && echo "https forced $h"
+            fi
+          done
+
+      - name: Live build and publish (once)
+        if: (steps.dns.outputs.bunny == 'yes' || inputs.force) && hashFiles('_src/app/LIVE') == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pip install -q playwright pillow fonttools brotli
+          python3 -m playwright install --with-deps chromium > /dev/null
+          date -u +"live since %Y-%m-%dT%H:%MZ" > _src/app/LIVE
+          python3 _src/app/build.py | tail -3
+          git config user.name "evchargeking go-live"
+          git config user.email "noreply@evchargeking.com"
+          git add -A
+          git commit -q -m "Go live: evchargeking.com is served by Bunny; live build (indexable, canonical evchargeking.com)"
+          git push -q origin HEAD:main
+          gh workflow run deploy.yml --ref main
+          echo "Live build committed and deploy started." | tee -a "$GITHUB_STEP_SUMMARY"

@@ -347,7 +347,7 @@ async function statusOf(token: string) {
 //
 // Secrets: EVCK_MAILGUN_KEY (sending key of mg.evchargeking.com), EVCK_MAILGUN_DOMAIN (mg.evchargeking.com); EVCK_PDF_KEY (REST key of the PDF service).
 // NOT MAILGUN_API_KEY / MAILGUN_DOMAIN: those belong to the Belinus portal functions in the same project (mg.belinus.com).
-// Optional: EVCK_MAILGUN_FROM, EVCK_MAILGUN_BASE (default EU API), EVCK_MAIL_BCC (internal copy), EVCK_SITE_URL, EVCK_PDF_URL.
+// Optional: EVCK_MAILGUN_FROM, EVCK_MAILGUN_BASE (default EU API), EVCK_MAIL_BCC (internal copy of every customer e-mail, comma-separated), EVCK_SITE_URL, EVCK_PDF_URL.
 // Without the Mailgun secrets nothing is sent; without EVCK_PDF_KEY mails go out without attachment (logged on the order).
 const MG = { key: Deno.env.get("EVCK_MAILGUN_KEY") || "", domain: Deno.env.get("EVCK_MAILGUN_DOMAIN") || "", from: Deno.env.get("EVCK_MAILGUN_FROM") || "EVChargeking <noreply@evchargeking.com>",
   base: (Deno.env.get("EVCK_MAILGUN_BASE") || "https://api.eu.mailgun.net").replace(/\/+$/, ""), bcc: Deno.env.get("EVCK_MAIL_BCC") || "" };
@@ -659,7 +659,7 @@ async function reminderRun() {
   }
   let sent = 0;
   if (MAIL_ON) for (const o of due) {
-    try { const r = await sendMail(reminderMail(o)); if (r.sent) { sent++; await db.from("evck_orders").update({ reminder_sent_at: new Date().toISOString() }).eq("id", o.id); await addEvent(o.id, { mail: "reminder", mail_id: r.id }); } }
+    try { const r = await sendMail({ ...reminderMail(o), bcc: MG.bcc || undefined }); if (r.sent) { sent++; await db.from("evck_orders").update({ reminder_sent_at: new Date().toISOString() }).eq("id", o.id); await addEvent(o.id, { mail: "reminder", mail_id: r.id }); } }
     catch (e) { await addEvent(o.id, { mail_error: String((e as Error).message).slice(0, 300) }); }
   }
   const cut = new Date(now - 30 * 24 * h).toISOString();
@@ -670,11 +670,39 @@ async function unsubscribe(token: string) {
   await db.from("evck_orders").update({ reminder_unsub_at: new Date().toISOString() }).eq("token", token).is("reminder_unsub_at", null);
 }
 
+// Mail health: until noreply@evchargeking.com has delivered once, check every 10 minutes (scheduler job evck-mail-health)
+// whether Mailgun's DNS records for the sending domain are public, and if so send one test e-mail to the team.
+// The result is kept in private.evck_settings ('mail_ok_at' / 'mail_last'). GET / shows it as "mail_check".
+const HEALTH_TO = (Deno.env.get("EVCK_HEALTH_TO") || "steve@belinus.com").split(",").map((x) => x.trim()).filter(Boolean);
+async function dnsTxt(name: string): Promise<string[]> {
+  try { const r = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(name)}&type=TXT`, { signal: AbortSignal.timeout(8000) });
+    const j = await r.json(); return (j.Answer || []).filter((a: any) => a.type === 16).map((a: any) => String(a.data).replace(/"\s*"/g, "").replace(/^"|"$/g, "")); } catch { return []; }
+}
+async function mailHealth(force = false) {
+  const { data: okAt } = await db.rpc("evck_setting", { p_k: "mail_ok_at" });
+  if (okAt && !force) return { ok: true, since: okAt };
+  if (!MAIL_ON) return { ok: false, reason: "mail_not_configured" };
+  const [spf, dkim] = await Promise.all([dnsTxt(MG.domain), dnsTxt("email._domainkey." + MG.domain)]);
+  const dns = { spf: spf.some((t) => t.includes("include:mailgun.org")), dkim: dkim.some((t) => t.includes("p=")) };
+  if (!(dns.spf && dns.dkim) && !force) { await db.rpc("evck_setting_set", { p_k: "mail_last", p_v: JSON.stringify({ at: new Date().toISOString(), dns }) }); return { ok: false, reason: "dns_not_visible", dns }; }
+  const l: ML = "nl", T = MT.nl, when = new Date().toLocaleString("nl-BE", { timeZone: "Europe/Brussels" });
+  const body = hello(l, "team") + p(h(`Dit is een automatische test van ${MG.from}. Als je dit leest, werken de automatische e-mails van de webshop (orderbevestiging, factuur, verzending, creditnota, herinnering).`)) + facts([["Domein", h(MG.domain)], ["Verstuurd", h(when)]]);
+  try {
+    const r = await sendMail({ to: HEALTH_TO.join(","), bcc: MG.bcc || undefined, subject: "EVChargeking: automatische e-mails werken", html: layout(l, "Test van noreply@evchargeking.com", body, T.why), text: mailText(l, "team", ["Automatische test: de e-mails van de webshop werken.", `Domein: ${MG.domain} · ${when}`]), tag: "health" });
+    if (r.sent) { await db.rpc("evck_setting_set", { p_k: "mail_ok_at", p_v: new Date().toISOString() }); await db.rpc("evck_setting_set", { p_k: "mail_last", p_v: JSON.stringify({ at: new Date().toISOString(), sent: r.id }) }); return { ok: true, sent: r.id, to: HEALTH_TO }; }
+    return { ok: false, reason: r.reason };
+  } catch (e) {
+    const msg = String((e as Error).message).slice(0, 200);
+    await db.rpc("evck_setting_set", { p_k: "mail_last", p_v: JSON.stringify({ at: new Date().toISOString(), dns, error: msg }) });
+    return { ok: false, reason: "send_failed", error: msg, dns };
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
   const url = new URL(req.url), path = url.pathname.replace(/^.*\/evck-shop/, "") || "/";
   try {
-    if (req.method === "GET" && path === "/") return json(req, { ok: true, service: "evck-shop", mail: MAIL_ON ? "mailgun" : "off", payments: MOLLIE ? (MOLLIE.startsWith("test_") ? "mollie-test" : ALLOW_LIVE ? (LIVE_TEST ? "mollie-live-test" : "mollie-live") : "mollie-live-refused") : "simulator", products: Object.keys((await cat()).products).length });
+    if (req.method === "GET" && path === "/") return json(req, { ok: true, service: "evck-shop", mail: MAIL_ON ? "mailgun" : "off", mail_check: MAIL_ON ? ((await db.rpc("evck_setting", { p_k: "mail_ok_at" })).data ? "delivered" : "waiting") : "off", payments: MOLLIE ? (MOLLIE.startsWith("test_") ? "mollie-test" : ALLOW_LIVE ? (LIVE_TEST ? "mollie-live-test" : "mollie-live") : "mollie-live-refused") : "simulator", products: Object.keys((await cat()).products).length });
     if (req.method === "GET" && path === "/unsubscribe") {
       await unsubscribe(str(url.searchParams.get("o"), 60));
       return new Response("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>EVChargeking</title><body style='font-family:Arial,sans-serif;background:#000;color:#fff;display:grid;place-items:center;min-height:90vh;text-align:center'><div><p style='letter-spacing:.2em;color:#8f95ff'>EVCHARGEKING</p><h1 style='font-weight:400'>Afgemeld &middot; D\u00e9sinscrit &middot; Unsubscribed</h1><p>Je krijgt geen herinnering meer. &middot; Vous ne recevrez plus de rappel. &middot; You will not get any more reminders.</p></div>", { headers: { "content-type": "text/html; charset=utf-8" } });
@@ -682,6 +710,11 @@ Deno.serve(async (req) => {
     if (req.method === "POST" && path === "/reminders/run") {
       if (!(await cronOk(req))) return json(req, { error: "not_found" }, 404);
       return json(req, await reminderRun());
+    }
+    if (req.method === "POST" && path === "/health/mail") {
+      if (!(await cronOk(req))) return json(req, { error: "not_found" }, 404);
+      const b = await req.json().catch(() => ({}));
+      return json(req, await mailHealth(b.force === true));
     }
     if (req.method === "POST" && path === "/docs/sync") {
       if (!(await cronOk(req))) return json(req, { error: "not_found" }, 404);
