@@ -67,6 +67,14 @@ jobs:
               if not has_pz:
                   api("PUT", f"/dnszone/{dz['Id']}/records", {"Type": 7, "Name": name, "Value": "", "PullZoneId": pz["Id"], "Ttl": 300})
                   out.setdefault("added", []).append(f"{name or '@'} -> pull zone {pz['Name']}")
+          # old.evchargeking.com: as in Cloudflare, a CNAME to Erwin's own device (the copied Cloudflare proxy addresses go)
+          old = [r for r in zone["Records"] if r["Name"] == "old"]
+          for r in old:
+              if r["Type"] in (0, 1):
+                  api("DELETE", f"/dnszone/{dz['Id']}/records/{r['Id']}"); out.setdefault("removed", []).append(f"old type {r['Type']} {r['Value']}")
+          if not any(r["Type"] == 2 for r in old):
+              api("PUT", f"/dnszone/{dz['Id']}/records", {"Type": 2, "Name": "old", "Value": "erwinraets.asuscomm.com", "Ttl": 300})
+              out.setdefault("added", []).append("old CNAME erwinraets.asuscomm.com")
           have = {h["Value"].lower() for h in pz.get("Hostnames", [])}
           for host in [DOMAIN, "www." + DOMAIN]:
               if host not in have:
