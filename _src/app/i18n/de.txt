@@ -33,9 +33,9 @@ U:ck_nec_d§Warenkorb, Kasse, Sprache, Land und diese Auswahl.
 U:ck_pref§Präferenzen
 U:ck_pref_d§Merkt sich zuletzt angesehene Produkte und Ihr Design.
 U:ck_stat§Statistik
-U:ck_stat_d§Anonyme Besuchsmessung (Google Analytics), um den Shop zu verbessern.
+U:ck_stat_d§Besuchsstatistik mit Google Analytics, um zu sehen, wie der Shop genutzt wird, und ihn zu verbessern.
 U:ck_mkt§Marketing
-U:ck_mkt_d§Tags von Google Ads, Meta und LinkedIn zur Messung von Kampagnen.
+U:ck_mkt_d§Google Ads, Meta (Facebook, Instagram) und LinkedIn: unsere Anzeigen messen und Ihnen passende EVChargeking-Anzeigen auf diesen Plattformen zeigen.
 U:ck_more§Datenschutzerklärung lesen
 U:group§Ein Unternehmen der <b>Belinus</b>-Gruppe
 U:nav_home§Start
