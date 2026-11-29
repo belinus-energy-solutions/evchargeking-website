@@ -80,6 +80,31 @@ jobs:
               if host not in have:
                   api("POST", f"/pullzone/{pz['Id']}/addHostname", {"Hostname": host}); out.setdefault("hostnames", []).append(host)
           print(json.dumps(out, indent=1))
+          # Redirects for the addresses of the old Odoo website (only for requests to evchargeking.com, so the preview is unaffected):
+          #  - Odoo customer portal, sign-in, documents and payment links -> evck.odoo.com (links in e-mails Odoo already sent keep working)
+          #  - old product pages /shop/<name>-<id> (any language prefix) -> the new product page; /shop -> the new shop
+          import glob, re as _re
+          H = "*://*evchargeking.com"
+          rules = [("evck-go: Odoo portal", "https://evck.odoo.com{{path}}", "302",
+                    [H + p for p in ["/web", "/web/*", "/my", "/my/*", "/odoo", "/odoo/*", "/report/*", "/mail/*", "/payment/*", "/portal/*", "/sign/*", "/website/*",
+                                     "/shop/cart*", "/shop/checkout*", "/shop/payment*", "/shop/confirmation*", "/shop/address*", "/*/my", "/*/my/*", "/*/web/login*"]])]
+          for d in sorted(glob.glob("nl/p/*-*")):
+              slug = d.split("/")[-1]; pid = slug.rsplit("-", 1)[1]
+              rules.append((f"evck-go: product {pid}", f"https://www.evchargeking.com/nl/p/{slug}/", "301", [H + f"/shop/*-{pid}", H + f"/shop/*-{pid}?*", H + f"/*/shop/*-{pid}", H + f"/*/shop/*-{pid}?*"]))
+          rules.append(("evck-go: old shop pages", "https://www.evchargeking.com/nl/shop/", "301", [H + "/shop", H + "/shop/category/*", H + "/shop/page/*", H + "/*/shop", H + "/*/shop/category/*", H + "/contactus", H + "/*/contactus"]))
+          zoneFull = api("GET", f"/pullzone/{pz['Id']}")
+          have = {r.get("Description"): r for r in zoneFull.get("EdgeRules", [])}
+          n_new = 0
+          for desc, url, code, pats in rules:
+              cur = have.get(desc)
+              body = {"ActionType": 1, "ActionParameter1": url, "ActionParameter2": code, "Triggers": [{"Type": 0, "PatternMatches": pats, "PatternMatchingType": 0, "Parameter1": ""}],
+                      "TriggerMatchingType": 0, "Description": desc, "Enabled": True}
+              if cur:
+                  same = cur.get("ActionParameter1") == url and str(cur.get("ActionParameter2")) == code and sorted(cur.get("Triggers", [{}])[0].get("PatternMatches", [])) == sorted(pats)
+                  if same: continue
+                  body["Guid"] = cur["Guid"]
+              api("POST", f"/pullzone/{pz['Id']}/edgerules/addOrUpdate", body); n_new += 1
+          print(f"redirect rules: {len(rules)} wanted, {n_new} added or updated")
           open(os.environ["GITHUB_ENV"], "a").write(f"PULLZONE_ID={pz['Id']}\n")
           PY
 
