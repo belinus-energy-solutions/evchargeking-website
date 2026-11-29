@@ -239,6 +239,6 @@ async def main():
             x.append(f"<url><loc>{SITE}{p[l]}</loc><lastmod>{today}</lastmod>" + "".join(f'<xhtml:link rel="alternate" hreflang="{k}" href="{SITE}{p[k]}"/>' for k in LANGS)
                      + f'<xhtml:link rel="alternate" hreflang="x-default" href="{SITE}{p["en"]}"/>' + "".join(f"<image:image><image:loc>{i}</image:loc></image:image>" for i in imgs) + "</url>")
         x.append("</urlset>"); write(ROOT / "sitemap.xml", "\n".join(x) + "\n")
-        write(ROOT / "robots.txt", (f"User-agent: *\nAllow: /\nDisallow: /*/checkout/\nDisallow: /*/order-confirmed/\nSitemap: {SITE}/sitemap.xml\n" if LIVE else "User-agent: *\nDisallow: /\n"))
+        write(ROOT / "robots.txt", (f"User-agent: *\nAllow: /\nDisallow: /*/checkout/\nDisallow: /*/order-confirmed/\nDisallow: /admin/\nSitemap: {SITE}/sitemap.xml\n" if LIVE else "User-agent: *\nDisallow: /\n"))
         print(f"built {n} pages, version {ver}, {'LIVE' if LIVE else 'PREVIEW (noindex)'}")
 asyncio.run(main()); srv.shutdown()

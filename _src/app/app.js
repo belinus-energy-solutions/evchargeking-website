@@ -632,10 +632,13 @@ function go(){
   renderChrome();
   ({home:renderHome,shop:renderShop,product:()=>renderProduct(arg),finder:renderFinder,calc:renderCalc,etappro:renderEtap,support:renderSupport,about:renderAbout,account:renderAccount,legal:()=>renderLegal(arg),checkout:renderCheckout,done:renderDone,paytest:renderPayTest,notes:renderNotes})[view]();
   renderCart(); if(!window.__PRERENDER){renderLocale(); renderCookie();}
-  const M=pageMeta(view,arg); dl({event:"page_view",page_path:location.pathname,page_title:M.title});
+  const M=pageMeta(view,arg); dl({event:"page_view",page_path:location.pathname,page_title:M.title}); if(!window.__PRERENDER)countVisit();
   if(view==="product")dl({event:"view_item",ecommerce:{currency:"EUR",value:M.product.price,items:[{item_id:String(arg),item_name:PID[arg].n.en}]}}); if(view==="checkout"&&S.cart.length)dl({event:"begin_checkout"});
   document.title=M.title; document.documentElement.lang=urlLang(); window.__meta=M; fixLinks();
 }
+// anonymous visit counter (no cookies, no IP stored): page, language, referring site and campaign tags only
+let lastCounted="";function countVisit(){try{const p=location.pathname;if(p===lastCounted)return;lastCounted=p;const q=new URLSearchParams(location.search),first=!countVisit.done;countVisit.done=1;
+  fetch(SHOP_API.replace("evck-shop","evck-admin")+"/track",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({path:p,lang:urlLang(),ref:first?document.referrer:"",utm_source:q.get("utm_source"),utm_medium:q.get("utm_medium"),utm_campaign:q.get("utm_campaign")})}).catch(()=>{});}catch(e){}}
 function pageMeta(view,arg){const B="EVChargeking", pl=(s,n)=>{s=String(s||"").replace(/[#*_>|]/g," ").replace(/\s+/g," ").trim(); return s.length>n?s.slice(0,n-1).replace(/\s+\S*$/,"")+"…":s;};
   const H=L(D.pages.home)[0]; let title=B+" · "+pl(H.h,60), desc=pl(H.p[0],155), r=route(), image="/img/199_big.webp", product=null;
   if(view==="shop"){title=(S.cat==="all"?t("nav_shop"):t("g_"+S.cat))+" · "+B; desc=S.cat==="all"?pl(t("cats_h"),155):pl(t("g_"+S.cat)+": "+t("g_"+S.cat+"_d"),155);}

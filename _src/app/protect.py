@@ -34,6 +34,7 @@ for f in ROOT.rglob("*"):
     rel = f.relative_to(ROOT)
     if not f.is_file() or rel.parts[0] in SKIP_DIRS or rel.name in SKIP_FILES: continue
     out = DIST / rel; out.parent.mkdir(parents=True, exist_ok=True)
+    if rel.parts[0] == "admin": shutil.copy(f, out); continue          # the admin portal has its own password login
     if rel.suffix == ".html":
         h = f.read_text(encoding="utf-8")
         lang = re.search(r'<html lang="([a-z]+)"', h).group(1); title = re.search(r"<title>(.*?)</title>", h, re.S).group(1)

@@ -12,7 +12,7 @@ Privacy questions: service@evchargeking.com or by post to the address above.
 - Contact and support: name, e-mail, your question, serial number and attachments, to answer you and for warranty and service. Basis: performance of the contract or our legitimate interest.
 - Unfinished order, only if you ticked the reminder box at checkout: name, e-mail and the contents of your basket, to send you one reminder. Basis: consent.
 - News about similar products for customers: name, e-mail and previous purchases. Basis: our legitimate interest, with an unsubscribe link in every e-mail. Non-customers receive this only with consent.
-- Website visit: technical data such as IP address and browser and, with your consent, cookies (see part 10). Basis: our legitimate interest for secure operation, consent for the rest.
+- Website visit: technical data such as IP address and browser and, with your consent, cookies (see part 10). Each visit is also counted anonymously, without cookies: the page, the language and the website you came from, with a one-way code that changes every day; your IP address is not stored. Basis: our legitimate interest for secure operation and anonymous visit statistics, consent for the rest.
 We take no decisions about you based solely on automated processing.
 ## 3. The Belinus service portal
 EVChargeking is a Belinus group company. Your customer account is held in the Belinus service portal (portal.belinus.com), the shared customer portal of the group, run by Belinus Energy BV, Frankrijklei 5, 2000 Antwerp, company number 1020.081.989. With your first order we create this account with your e-mail address; you then receive an e-mail to set your password.
