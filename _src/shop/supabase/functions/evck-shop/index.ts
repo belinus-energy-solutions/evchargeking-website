@@ -196,8 +196,8 @@ async function odooPlan(o: any) {
   return {
     test, liveTest, ref: `${test ? "TEST – niet leveren · " : liveTest ? "LIVE TEST – niet leveren · " : ""}${o.number}`, lang, country,
     partner: { name: company ? c.company : person, is_company: company, vat: company && q.vat ? q.vat : false, email: o.email, phone: c.phone || false, street: c.street, zip: c.zip, city: c.city, country_id: country, lang },
-    contact: company ? { name: person, type: "contact", email: o.email, phone: c.phone || false } : null,
-    shipping: { ...ship, type: "delivery", email: o.email, phone: c.phone || false, country_id: country },
+    contact: company ? { name: person, type: "contact", email: o.email, phone: c.phone || false, lang } : null,
+    shipping: { ...ship, type: "delivery", email: o.email, phone: c.phone || false, country_id: country, lang },
     carrier: { id: CARRIER[deliv], name: carrier.name, product_id: carrier.product_id[0], price_unit: q.ship || 0 },
     lines, point: deliv === "pickup" && pt ? odooPoint(pt) : null,
     payment: { provider: o.provider, mollie_id: o.mollie_id || null, method: o.pay_method || null, amount: Number(o.amount) },
@@ -215,10 +215,12 @@ async function odooOrder(o: any) {
   if (cur?.odoo_id) return cur.odoo_id;                                  // never twice
   const P = await odooPlan(o);
   // customer: re-use the contact with this e-mail, else create it
-  const found = await odoo("res.partner", "search_read", [[["email", "=ilike", o.email], ["parent_id", "=", false], ["type", "=", "contact"]]], { fields: ["id", "street", "zip", "city", "country_id", "vat"], limit: 1, order: "id desc" });
+  const found = await odoo("res.partner", "search_read", [[["email", "=ilike", o.email], ["parent_id", "=", false], ["type", "=", "contact"]]], { fields: ["id", "street", "zip", "city", "country_id", "vat", "lang"], limit: 1, order: "id desc" });
   let partner: number, invoice: number;
   if (found.length) {
     partner = found[0].id;
+    // the customer's documents follow the language of the site they just ordered on
+    if (found[0].lang !== P.lang) await odoo("res.partner", "write", [[partner], { lang: P.lang }]);
     const same = norm(found[0].street) === norm(P.partner.street) && norm(found[0].zip) === norm(P.partner.zip) && found[0].country_id?.[0] === P.country && (!P.partner.vat || norm(found[0].vat) === norm(P.partner.vat));
     invoice = same ? partner : await odoo("res.partner", "create", [{ ...P.partner, type: "invoice", parent_id: partner, is_company: false, name: P.partner.name }]);
   } else { partner = await odoo("res.partner", "create", [P.partner]); invoice = partner; }
@@ -572,6 +574,10 @@ async function docsSyncOrder(o: any) {
   const l = mlang(o.lang), T = MT[l], c = o.customer || {}, name = c.first || c.company || "", done: string[] = [];
   const [so] = await odoo("sale.order", "read", [[o.odoo_id]], { fields: ["name", "invoice_ids", "picking_ids", "state"] });
   if (!so) return done;
+  if (Date.now() - new Date(o.paid_at).getTime() < 7 * 24 * 3600e3 && !(o.events || []).some((e: any) => e.mail === "confirmation" && e.mail_id)) {
+    await sendConfirm(o); const { data: ev } = await db.from("evck_orders").select("events").eq("id", o.id).single();
+    if ((ev?.events || []).some((e: any) => e.mail === "confirmation" && e.mail_id)) done.push("confirmation");
+  }
   if (!o.odoo_name) { o.odoo_name = so.name; await db.from("evck_orders").update({ odoo_name: so.name }).eq("id", o.id); }
   // deliveries
   if (so.picking_ids.length) for (const pk of await odoo("stock.picking", "read", [so.picking_ids], { fields: ["name", "state", "picking_type_code", "date_done", "carrier_id", "carrier_tracking_ref", "carrier_tracking_url", "move_ids"] })) {
