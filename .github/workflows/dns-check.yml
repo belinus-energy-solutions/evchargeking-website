@@ -1,0 +1,22 @@
+name: DNS check (Bunny zone vs public)
+
+# Read-only. Asks Bunny's nameservers directly what the evchargeking.com zone answers, and the public DNS what it answers today.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare
+        run: |
+          sudo apt-get -qq install -y dnsutils > /dev/null
+          for ns in kiki.bunny.net 1.1.1.1; do
+            echo "################ $ns"
+            for n in evchargeking.com www.evchargeking.com old.evchargeking.com google._domainkey.evchargeking.com _dmarc.evchargeking.com mg.evchargeking.com email._domainkey.mg.evchargeking.com email.mg.evchargeking.com; do
+              for t in NS A AAAA CNAME MX TXT; do
+                r=$(dig +short @$ns "$n" $t | tr '\n' ' ')
+                [ -n "$r" ] && echo "$n $t: $r"
+              done
+            done
+          done
