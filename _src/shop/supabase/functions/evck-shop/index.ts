@@ -369,14 +369,15 @@ async function sendMail(m: { to: string; subject: string; html: string; text: st
   if (!r.ok) throw new Error(`mailgun ${r.status}: ${j?.message || ""}`.slice(0, 300));
   return { sent: true, id: j.id };
 }
+const DOCFOLDER: Record<string, string> = { orderbevestiging: "Orderbevestigingen", leveringsbon: "Leveringsbonnen", factuur: "Facturen", creditnota: "Creditnotas", betalingsbevestiging: "Betalingen" };
 const DOCFILE: Record<string, string> = { orderbevestiging: "Orderbevestiging", leveringsbon: "Leveringsbon", factuur: "Factuur", creditnota: "Creditnota", betalingsbevestiging: "Betalingsbevestiging" };
 // render one document with the PDF service; it is saved on Nextcloud by the template's own output rule
 async function renderDoc(kind: string, data: Record<string, unknown>): Promise<Att & { path: string | null }> {
   if (!PDF.key) throw new Error("pdf: EVCK_PDF_KEY not set");
-  const r = await fetch(`${PDF.url}/api/render`, { method: "POST", signal: AbortSignal.timeout(60000), headers: { "x-api-key": PDF.key, "content-type": "application/json" },
-    body: JSON.stringify({ template: "EVChargeking/document", data: { ...data, kind } }) });
-  if (!r.ok) throw new Error(`pdf ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const name = `${DOCFILE[kind]}-${String(data.number).replace(/\//g, "-")}.pdf`;
+  const r = await fetch(`${PDF.url}/api/render`, { method: "POST", signal: AbortSignal.timeout(60000), headers: { "x-api-key": PDF.key, "content-type": "application/json" },
+    body: JSON.stringify({ template: "EVChargeking/document", data: { ...data, kind }, save_to: `Documents/evchargeking/${DOCFOLDER[kind]}/${name}` }) });
+  if (!r.ok) throw new Error(`pdf ${r.status}: ${(await r.text()).slice(0, 200)}`);
   return { name, bytes: new Uint8Array(await r.arrayBuffer()), path: r.headers.get("x-pdf-path") };
 }
 
