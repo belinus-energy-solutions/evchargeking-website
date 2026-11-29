@@ -15,6 +15,7 @@
 //   MOLLIE_API_KEY    Mollie key. Without it the service runs its own payment simulator.
 //                     A live key ("live_...") is REFUSED unless EVCK_ALLOW_LIVE=1, so the preview can never take real money.
 //   EVCK_ALLOW_LIVE   set to 1 only at go-live.
+//   EVCK_LIVE_TEST    1 = real payments, Odoo order kept as quotation marked LIVE TEST (for a one-off live check).
 //   ODOO_URL, ODOO_DB, ODOO_USER, ODOO_API_KEY   Odoo API user (evck.odoo.com). Paid orders go to Odoo (see odooOrder).
 //   EVCK_CRON_KEY     key for the scheduled /reminders/run call. MAILGUN_API_KEY  e-mail (not yet active).
 //   POST /odoo-preview {token}  what would be created in Odoo (writes nothing) · POST /odoo-retry {token}  retry a failed hand-over
@@ -38,6 +39,8 @@ const ORIGINS = ["https://evchargeking-website.b-cdn.net", "https://evchargeking
 const LANGS = ["nl", "fr", "en", "es", "de", "it", "pt"];
 const MOLLIE = Deno.env.get("MOLLIE_API_KEY") || "";
 const ALLOW_LIVE = Deno.env.get("EVCK_ALLOW_LIVE") === "1";
+// EVCK_LIVE_TEST=1: real payments, but the Odoo order stays a quotation "LIVE TEST – niet leveren" (no manufacturing, no delivery)
+const LIVE_TEST = Deno.env.get("EVCK_LIVE_TEST") === "1";
 const FN_URL = `${Deno.env.get("SUPABASE_URL")}/functions/v1/evck-shop`;
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -187,8 +190,9 @@ async function odooPlan(o: any) {
   const ship = deliv === "pickup" && pt
     ? { name: person, street: `${pt.street} ${pt.house_number}`.trim(), zip: pt.postal_code, city: pt.city }
     : { name: person, street: c.street, zip: c.zip, city: c.city };
+  const liveTest = !test && LIVE_TEST;
   return {
-    test, ref: `${test ? "TEST – niet leveren · " : ""}${o.number}`, lang, country,
+    test, liveTest, ref: `${test ? "TEST – niet leveren · " : liveTest ? "LIVE TEST – niet leveren · " : ""}${o.number}`, lang, country,
     partner: { name: company ? c.company : person, is_company: company, vat: company && q.vat ? q.vat : false, email: o.email, phone: c.phone || false, street: c.street, zip: c.zip, city: c.city, country_id: country, lang },
     contact: company ? { name: person, type: "contact", email: o.email, phone: c.phone || false } : null,
     shipping: { ...ship, type: "delivery", email: o.email, phone: c.phone || false, country_id: country },
@@ -231,11 +235,40 @@ async function odooOrder(o: any) {
   await db.from("evck_orders").update({ odoo_id: so }).eq("id", o.id);
   const [rec] = await odoo("sale.order", "read", [[so]], { fields: ["name", "amount_total"] });
   const pay = P.payment.mollie_id ? `Mollie ${P.payment.mollie_id}${P.payment.method ? " (" + P.payment.method + ")" : ""}` : `${P.payment.provider}`;
-  await odoo("sale.order", "message_post", [[so]], { body: `Webshop ${o.number} – betaald via ${pay}: € ${P.payment.amount.toFixed(2)}${P.test ? ". TESTBESTELLING – niet leveren, mag verwijderd worden." : "."}`, message_type: "comment", subtype_xmlid: "mail.mt_note" });
-  if (!P.test) await odoo("sale.order", "action_confirm", [[so]]);
-  await addEvent(o.id, { odoo: rec?.name, odoo_total: rec?.amount_total, confirmed: !P.test });
+  await odoo("sale.order", "message_post", [[so]], { body: `Webshop ${o.number} – betaald via ${pay}: € ${P.payment.amount.toFixed(2)}${P.test ? ". TESTBESTELLING – niet leveren, mag verwijderd worden." : P.liveTest ? ". LIVE TEST – echte betaling, niet leveren; terugbetalen in Mollie en daarna verwijderen." : "."}`, message_type: "comment", subtype_xmlid: "mail.mt_note" });
+  const confirm = !P.test && !P.liveTest;
+  if (confirm) await odoo("sale.order", "action_confirm", [[so]]);
+  // real money: record the Mollie payment on the order, as the old Odoo webshop did (payment.transaction, state done)
+  let tx: number | null = null;
+  if (!P.test && P.payment.mollie_id) {
+    try { tx = await odooPaidTx(o, so, partner, P, !confirm); }
+    catch (e) { await addEvent(o.id, { odoo_tx_error: String((e as Error).message).slice(0, 300) }); }
+  }
+  await addEvent(o.id, { odoo: rec?.name, odoo_total: rec?.amount_total, confirmed: confirm, odoo_tx: tx });
   if (rec && Math.abs(Number(rec.amount_total) - P.payment.amount) > 0.02) await addEvent(o.id, { odoo_warning: `Odoo total ${rec.amount_total} differs from paid ${P.payment.amount}` });
   return so;
+}
+
+// Mollie method -> Odoo payment.method code
+const OMETHOD: Record<string, string> = { creditcard: "card", bancontact: "bancontact", ideal: "ideal", paypal: "paypal", applepay: "apple_pay", googlepay: "google_pay", klarna: "klarna", klarnapaylater: "klarna", klarnasliceit: "klarna", banktransfer: "bank_transfer", kbc: "kbc_cbc", belfius: "belfius", eps: "eps", przelewy24: "p24", twint: "twint", trustly: "trustly", satispay: "satispay", mobilepay: "mobile_pay", blik: "blik" };
+// A payment.transaction in state "done" on the Odoo Mollie provider, linked to the order. Odoo's own scheduled post-processing
+// then books the payment on the provider's journal (Mollie journal) and shows the order as paid, exactly like the old webshop.
+// skipPost = true (live test): the transaction is shown on the quotation, but Odoo books nothing and confirms nothing.
+async function odooPaidTx(o: any, so: number, partner: number, P: any, skipPost: boolean) {
+  const [prov] = await odoo("payment.provider", "search_read", [[["code", "=", "mollie"], ["company_id", "=", 1]]], { fields: ["id", "state", "payment_method_ids"], limit: 1 });
+  if (!prov) throw new Error("odoo: no Mollie payment provider");
+  const code = OMETHOD[String(P.payment.method || "")] || "card";
+  let [pm] = await odoo("payment.method", "search_read", [[["code", "=", code]]], { fields: ["id"], limit: 1, context: { active_test: false } });
+  if (!pm && prov.payment_method_ids?.length) pm = { id: prov.payment_method_ids[0] };
+  if (!pm) throw new Error("odoo: no payment method " + code);
+  const [eur] = await odoo("res.currency", "search_read", [[["name", "=", "EUR"]]], { fields: ["id"], limit: 1 });
+  const exists = await odoo("payment.transaction", "search_read", [[["provider_reference", "=", P.payment.mollie_id], ["provider_id", "=", prov.id]]], { fields: ["id"], limit: 1 });
+  if (exists.length) return exists[0].id;
+  return await odoo("payment.transaction", "create", [{
+    provider_id: prov.id, payment_method_id: pm.id, reference: o.number, provider_reference: P.payment.mollie_id,
+    amount: P.payment.amount, currency_id: eur.id, partner_id: partner, operation: "online_redirect",
+    sale_order_ids: [[6, 0, [so]]], state: "done", is_post_processed: skipPost,
+  }]);
 }
 
 async function createOrder(req: Request, b: any) {
