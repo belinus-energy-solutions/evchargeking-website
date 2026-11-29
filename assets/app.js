@@ -4,6 +4,8 @@ const BASE_VAT=1.21;  // website prices in Odoo are shown incl. 21% Belgian VAT
 const PORTAL="https://portal.belinus.com";
 // Checkout service (Supabase function evck-shop in project "Belinus Portal"). It prices the order itself and starts the payment.
 const SHOP_API="https://cbykdhbqfgjzodldavvy.supabase.co/functions/v1/evck-shop";
+let SHOP_MODE=null;function shopMode(){const el=document.getElementById("coMode");const show=m=>{const e=document.getElementById("coMode");if(e)e.hidden=String(m).startsWith("mollie-live")&&m!=="mollie-live-refused";};if(SHOP_MODE){show(SHOP_MODE);return;}fetch(SHOP_API,{cache:"no-store"}).then(r=>r.json()).then(j=>{SHOP_MODE=j.payments||"unknown";show(SHOP_MODE);}).catch(()=>{if(el)el.hidden=false;});}
+
 async function shopApi(path,body){const r=await fetch(SHOP_API+path,body?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}:{}); const j=await r.json().catch(()=>({error:"server"})); if(!r.ok)throw Object.assign(new Error(j.error||"server"),{code:j.error||"server",detail:j.detail}); return j;}
 const CO={name:"EVChargeking",legal:"Some BV",street:"Probastraat 21",zip:"2235",city:"Westmeerbeek",vat:"BE 0829.249.337",email:"service@evchargeking.com",phone:"+32 475 44 36 69"};
 const VAT={BE:21,NL:21,FR:20,DE:19,AT:20,LU:17,DK:25,ES:21,PT:23,IE:23,SE:25,HU:27,LT:21,IT:22,PL:23,FI:25.5,CZ:21,SK:23,BG:20,HR:25,CY:19,EE:24,GR:24,LV:21,MT:18,RO:21,SI:22,GB:0,CH:0};
@@ -474,7 +476,7 @@ function renderCheckout(){
   const pays=[...PAY_BASE,...(PAY_EXTRA[S.country]||[]),...(S.buyer==="company"?["invoice"]:[])]; if(!pays.includes(S.co.pay))S.co.pay=pays[0];
   const isC=S.buyer==="company", exVat={BE:"BE0123456789",NL:"NL123456789B01",FR:"FRXX123456789",DE:"DE123456789",AT:"ATU12345678"}[S.country]||(S.country+"…");
   w.innerHTML=`<div class="wrap"><div class="co"><form id="coForm" novalidate>
-   <div style="padding-bottom:14px"><div class="eyebrow">${t("co_t")}</div><h1 style="font-size:clamp(1.8rem,4vw,2.5rem);margin-top:6px">${t("co_t")}</h1><p class="note">${t("demo")}</p></div>
+   <div style="padding-bottom:14px"><div class="eyebrow">${t("co_t")}</div><h1 style="font-size:clamp(1.8rem,4vw,2.5rem);margin-top:6px">${t("co_t")}</h1><p class="note" id="coMode" hidden>${t("demo")}</p></div>
    <fieldset><legend>1 · ${t("co1")}</legend><p class="note" style="margin:0 0 12px">${t("reg_note")} ${t("reg_portal")} <button type="button" class="linkbtn" data-act="signin">${t("have_acc")}</button></p><div style="font-size:.84rem;font-weight:600;margin-bottom:6px">${t("acc_type")}</div><div class="seg" style="margin-bottom:14px"><button type="button" data-b="private" aria-pressed="${!isC}">${t("co_priv")}</button><button type="button" data-b="company" aria-pressed="${isC}">${t("co_comp")}</button></div><div class="fgrid">
      ${isC?`<label class="f full" for="fCo">${t("company")}<input id="fCo" autocomplete="organization"></label><label class="f full" for="fVat">${t("vat")}<input id="fVat" value="${esc(S.co.vat)}" placeholder="${exVat}" autocomplete="off" style="text-transform:uppercase"><div class="vat-state" id="vatState"></div></label>`:""}
      <label class="f" for="fFn">${t("fname")}<input id="fFn" autocomplete="given-name"></label><label class="f" for="fLn">${t("lname")}<input id="fLn" autocomplete="family-name"></label><label class="f" for="fEm">${t("email")}<input id="fEm" type="email" autocomplete="email"></label><label class="f" for="fPh">${t("phone")}<input id="fPh" type="tel" autocomplete="tel"></label></div></fieldset>
@@ -484,7 +486,7 @@ function renderCheckout(){
    <label class="opt"><input type="checkbox" id="fRemind"><span style="font-size:.9rem">${t("remind_ok")}</span></label>
    <label class="opt"><input type="checkbox" id="fTerms"><span style="font-size:.9rem">${t("terms_ok")} <a href="#${S.buyer==="company"?"bterms":"terms"}">${t(S.buyer==="company"?"bterms_l":"terms_l")}</a> · <a href="#privacy">${t("privacy")}</a></span></label>
   </form><aside class="summary" id="coSum"></aside></div></div>`;
-  renderCoSummary(); spBox();
+  renderCoSummary(); spBox(); shopMode();
   w.querySelectorAll('input[name=deliv]').forEach(r=>r.onchange=e=>{S.co.deliv=e.target.value;renderCoSummary(); if(S.co.deliv==="pickup"&&!S.co.point)pickPoint();});
   w.querySelectorAll('input[name=pay]').forEach(r=>r.onchange=e=>{S.co.pay=e.target.value;renderCoSummary();});
   $("fCountry").onchange=e=>setCountry(e.target.value);
