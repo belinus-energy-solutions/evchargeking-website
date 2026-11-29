@@ -2,10 +2,12 @@
 //
 //   POST /quote            { country, buyer, vat, deliv, items:[{pid,sel,qty}] }      -> lines and totals (server prices)
 //   POST /vat-check        { country, vat }                                           -> { valid: true|false|null } (EU VIES)
-//   POST /order            quote fields + { customer, pay, lang, terms }              -> { number, token, checkoutUrl }
+//   POST /order            quote fields + { customer, pay, lang, terms, remind }      -> { number, token, checkoutUrl }
 //   GET  /status?o=TOKEN                                                              -> order status for the confirmation page
 //   POST /simulate         { token, result }                                          -> test payments when no Mollie key is set
 //   POST /mollie-webhook   (called by Mollie)                                         -> updates the order from Mollie
+//   POST /reminders/run    (scheduled, header x-cron-key)                             -> reminders for unfinished orders + 30-day clean-up
+//   GET  /unsubscribe?o=TOKEN                                                         -> no reminder for this order
 //
 // Prices never come from the browser: every order is priced here from the published catalogue.
 //
@@ -14,6 +16,7 @@
 //                     A live key ("live_...") is REFUSED unless EVCK_ALLOW_LIVE=1, so the preview can never take real money.
 //   EVCK_ALLOW_LIVE   set to 1 only at go-live.
 //   ODOO_URL, ODOO_DB, ODOO_USER, ODOO_API_KEY   Odoo API user (evck.odoo.com). Paid orders go to Odoo (see odooOrder).
+//   EVCK_CRON_KEY     key for the scheduled /reminders/run call. MAILGUN_API_KEY  e-mail (not yet active).
 //   POST /odoo-preview {token}  what would be created in Odoo (writes nothing) · POST /odoo-retry {token}  retry a failed hand-over
 // Not done here yet: e-mails (Mailgun), portal account. Hooks are marked TODO in onPaid().
 // Deploy with verify_jwt = false (public endpoint; it does its own validation).
@@ -246,6 +249,7 @@ async function createOrder(req: Request, b: any) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(cust.email)) throw new Bad("email");
   if (b.terms !== true) throw new Bad("terms");
   const lang = LANGS.includes(b.lang) ? b.lang : "en";
+  const remind = b.remind === true;
   // pickup point chosen in the checkout with the Sendcloud picker. Same shape that Odoo keeps in sale.order.access_point_address.
   let point: Record<string, unknown> | null = null;
   if (q.deliv === "pickup") {
@@ -264,7 +268,7 @@ async function createOrder(req: Request, b: any) {
   const provider = MOLLIE ? "mollie" : "simulator", test = !(MOLLIE.startsWith("live_") && ALLOW_LIVE);
   const token = hex(20); let number = orderNumber(), row: any = null;
   for (let i = 0; i < 4 && !row; i++) {
-    const { data, error } = await db.from("evck_orders").insert({ number, token, status: "open", provider, test, amount: q.total, currency: "EUR", lang, country: q.country, buyer: q.buyer, email: cust.email, customer: cust, items: q.lines, totals: { ...q, point }, pay_choice: str(b.pay, 30) }).select().single();
+    const { data, error } = await db.from("evck_orders").insert({ number, token, status: "open", reminder_optin: remind, reminder_optin_at: remind ? new Date().toISOString() : null, reminder_text: remind ? `remind-v1-${lang}` : null, provider, test, amount: q.total, currency: "EUR", lang, country: q.country, buyer: q.buyer, email: cust.email, customer: cust, items: q.lines, totals: { ...q, point }, pay_choice: str(b.pay, 30) }).select().single();
     if (error) { if (String(error.message).includes("duplicate")) { number = orderNumber(); continue; } throw new Error(error.message); }
     row = data;
   }
@@ -292,11 +296,41 @@ async function statusOf(token: string) {
     point: o.totals?.point ? { name: o.totals.point.name, street: o.totals.point.street, house_number: o.totals.point.house_number, postal_code: o.totals.point.postal_code, city: o.totals.point.city } : null, email: String(o.email).replace(/^(.).*(@.*)$/, "$1***$2") };
 }
 
+// Reminder for an unfinished checkout: only with the opt-in ticked at checkout, once, 3 hours to 7 days after the attempt,
+// never when the same e-mail has paid since. Unfinished orders older than 30 days lose their personal data (privacy statement).
+const CRON_KEY = Deno.env.get("EVCK_CRON_KEY") || "", MAILGUN = Deno.env.get("MAILGUN_API_KEY") || "";
+async function reminderRun() {
+  const now = Date.now(), h = 3600e3;
+  const { data: rows } = await db.from("evck_orders").select("id,number,token,email,lang,created_at,status,items,customer").eq("reminder_optin", true).is("reminder_sent_at", null).is("reminder_unsub_at", null)
+    .in("status", ["open", "pending", "canceled", "expired", "failed"]).lt("created_at", new Date(now - 3 * h).toISOString()).gt("created_at", new Date(now - 7 * 24 * h).toISOString());
+  const due: any[] = [];
+  for (const o of rows || []) {
+    const { count } = await db.from("evck_orders").select("id", { count: "exact", head: true }).eq("email", o.email).eq("status", "paid").gt("created_at", o.created_at);
+    if (!count) due.push(o);
+  }
+  let sent = 0;
+  if (MAILGUN) { /* sending is switched on together with the Mailgun templates (noreply@evchargeking.com) */ }
+  const cut = new Date(now - 30 * 24 * h).toISOString();
+  const { data: old } = await db.from("evck_orders").update({ customer: {}, email: "", anonymised_at: new Date().toISOString() }).neq("status", "paid").lt("created_at", cut).is("anonymised_at", null).select("id");
+  return { due: due.map((o) => o.number), sent, mail: MAILGUN ? "mailgun" : "not_configured", anonymised: (old || []).length };
+}
+async function unsubscribe(token: string) {
+  await db.from("evck_orders").update({ reminder_unsub_at: new Date().toISOString() }).eq("token", token).is("reminder_unsub_at", null);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
   const url = new URL(req.url), path = url.pathname.replace(/^.*\/evck-shop/, "") || "/";
   try {
     if (req.method === "GET" && path === "/") return json(req, { ok: true, service: "evck-shop", payments: MOLLIE ? (MOLLIE.startsWith("test_") ? "mollie-test" : ALLOW_LIVE ? "mollie-live" : "mollie-live-refused") : "simulator", products: Object.keys((await cat()).products).length });
+    if (req.method === "GET" && path === "/unsubscribe") {
+      await unsubscribe(str(url.searchParams.get("o"), 60));
+      return new Response("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>EVChargeking</title><body style='font-family:Arial,sans-serif;background:#000;color:#fff;display:grid;place-items:center;min-height:90vh;text-align:center'><div><p style='letter-spacing:.2em;color:#8f95ff'>EVCHARGEKING</p><h1 style='font-weight:400'>Afgemeld &middot; D\u00e9sinscrit &middot; Unsubscribed</h1><p>Je krijgt geen herinnering meer. &middot; Vous ne recevrez plus de rappel. &middot; You will not get any more reminders.</p></div>", { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+    if (req.method === "POST" && path === "/reminders/run") {
+      if (!CRON_KEY || req.headers.get("x-cron-key") !== CRON_KEY) return json(req, { error: "not_found" }, 404);
+      return json(req, await reminderRun());
+    }
     if (req.method === "GET" && path === "/status") return json(req, await statusOf(str(url.searchParams.get("o"), 60)));
     if (req.method === "POST" && path === "/mollie-webhook") {
       const id = str(new URLSearchParams(await req.text()).get("id"), 40);

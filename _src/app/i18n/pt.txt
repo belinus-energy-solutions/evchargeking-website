@@ -568,3 +568,4 @@ U:submit§Enviar
 U:not_sent§Protótipo: o formulário não foi enviado
 U:notes§Notas de revisão e desenvolvimento
 U:share_mail§Partilhar por e-mail
+U:remind_ok§Opcional: envie-me um único lembrete por e-mail se eu não concluir esta encomenda. Posso cancelar a subscrição a qualquer momento.

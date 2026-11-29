@@ -568,3 +568,4 @@ U:submit§Invia
 U:not_sent§Prototipo: il modulo non è stato inviato
 U:notes§Note di revisione e sviluppo
 U:share_mail§Condividi via e-mail
+U:remind_ok§Facoltativo: inviatemi un solo promemoria via e-mail se non completo questo ordine. Posso annullare l’iscrizione in qualsiasi momento.

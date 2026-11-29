@@ -568,3 +568,4 @@ U:submit§Senden
 U:not_sent§Prototyp: Das Formular wurde nicht gesendet
 U:notes§Prüf- und Bauhinweise
 U:share_mail§Per E-Mail teilen
+U:remind_ok§Optional: Senden Sie mir eine einzige Erinnerung per E-Mail, wenn ich diese Bestellung nicht abschließe. Ich kann mich jederzeit abmelden.

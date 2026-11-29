@@ -579,3 +579,4 @@ U:liked_t§Added to your favourites
 U:unliked_t§Removed from your favourites
 U:share_etap§The Belgian-made ETAPpro charger, sold online by EVChargeking.
 U:share_mail§Share by e-mail
+U:remind_ok§Optional: e-mail me one reminder if I don’t finish this order. I can unsubscribe at any time.

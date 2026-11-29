@@ -568,3 +568,4 @@ U:submit§Enviar
 U:not_sent§Prototipo: el formulario no se ha enviado
 U:notes§Notas de revisión y desarrollo
 U:share_mail§Compartir por correo electrónico
+U:remind_ok§Opcional: envíame un único recordatorio por correo electrónico si no termino este pedido. Puedo darme de baja cuando quiera.
