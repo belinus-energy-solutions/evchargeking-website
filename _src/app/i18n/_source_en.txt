@@ -299,8 +299,8 @@ U:contact§Contact
 U:foot_shop§Shop
 U:foot_help§Help
 U:foot_co§Company
-U:terms_l§Terms & conditions
-U:privacy§Privacy
+U:terms_l§Terms for consumers
+U:privacy§Privacy & cookies
 U:notes§Review & build notes
 U:legal_nl§This is a translation provided for your convenience. The Dutch version is the only legally binding version; if the two differ, the Dutch text prevails.
 U:legal_dutch§Read the Dutch version
@@ -580,3 +580,5 @@ U:unliked_t§Removed from your favourites
 U:share_etap§The Belgian-made ETAPpro charger, sold online by EVChargeking.
 U:share_mail§Share by e-mail
 U:remind_ok§Optional: e-mail me one reminder if I don’t finish this order. I can unsubscribe at any time.
+U:legal_en§
+U:bterms_l§Terms for businesses

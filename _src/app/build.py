@@ -43,8 +43,10 @@ def legal_files():
     L = SRC / "i18n" / "legal"; out = ROOT / "assets" / "legal"; out.mkdir(parents=True, exist_ok=True); blob = b""
     import subprocess, sys
     if subprocess.run([sys.executable, str(L / "check.py")]).returncode: raise SystemExit("legal translations do not line up with the Dutch text")
-    for lang in sorted({f.name.split(".")[1] for f in L.glob("*.??.txt")} - {"nl"}):
-        d = {w: (L / f"{w}.{lang}.txt").read_text(encoding="utf-8").rstrip("\n") for w in ("terms", "privacy")}
+    for lang in ("en", "fr", "de", "es", "it", "pt"):
+        own = (L / f"terms.{lang}.txt").exists()
+        d = {w: (L / f"{w}.{lang if own else 'en'}.txt").read_text(encoding="utf-8").rstrip("\n") for w in ("terms", "bterms", "privacy")}
+        if not own: d["fallback"] = "en"
         js = "window.EVLEGAL=window.EVLEGAL||{};window.EVLEGAL[" + json.dumps(lang) + "]=" + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";\n"
         (out / f"{lang}.js").write_text(js, encoding="utf-8"); blob += js.encode()
     return blob

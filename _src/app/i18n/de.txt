@@ -260,8 +260,8 @@ U:contact§Kontakt
 U:foot_shop§Shop
 U:foot_help§Hilfe
 U:foot_co§Unternehmen
-U:terms_l§Allgemeine Geschäftsbedingungen
-U:privacy§Datenschutz
+U:terms_l§AGB für Verbraucher
+U:privacy§Datenschutz & Cookies
 U:legal_nl§Dies ist eine Übersetzung, die wir Ihnen zur Erleichterung bereitstellen. Rechtsverbindlich ist ausschließlich die niederländische Fassung; bei Abweichungen gilt der niederländische Text.
 U:legal_dutch§Niederländische Fassung lesen
 U:close§Schließen
@@ -569,3 +569,5 @@ U:not_sent§Prototyp: Das Formular wurde nicht gesendet
 U:notes§Prüf- und Bauhinweise
 U:share_mail§Per E-Mail teilen
 U:remind_ok§Optional: Senden Sie mir eine einzige Erinnerung per E-Mail, wenn ich diese Bestellung nicht abschließe. Ich kann mich jederzeit abmelden.
+U:legal_en§Diese Seite steht vorläufig auf Englisch zur Verfügung; die deutsche Übersetzung folgt.
+U:bterms_l§AGB für Unternehmen

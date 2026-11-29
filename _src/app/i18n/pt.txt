@@ -260,8 +260,8 @@ U:contact§Contacto
 U:foot_shop§Loja
 U:foot_help§Ajuda
 U:foot_co§Empresa
-U:terms_l§Condições gerais
-U:privacy§Privacidade
+U:terms_l§Condições para particulares
+U:privacy§Privacidade e cookies
 U:legal_nl§Esta é uma tradução disponibilizada para sua conveniência. A única versão juridicamente vinculativa é a neerlandesa; em caso de divergência prevalece o texto neerlandês.
 U:legal_dutch§Ler a versão neerlandesa
 U:close§Fechar
@@ -569,3 +569,5 @@ U:not_sent§Protótipo: o formulário não foi enviado
 U:notes§Notas de revisão e desenvolvimento
 U:share_mail§Partilhar por e-mail
 U:remind_ok§Opcional: envie-me um único lembrete por e-mail se eu não concluir esta encomenda. Posso cancelar a subscrição a qualquer momento.
+U:legal_en§Por agora, esta página está disponível em inglês; a tradução para português será publicada em breve.
+U:bterms_l§Condições para empresas
