@@ -17,7 +17,7 @@ jobs:
             for n in evchargeking.com www.evchargeking.com old.evchargeking.com google._domainkey.evchargeking.com _dmarc.evchargeking.com mg.evchargeking.com email._domainkey.mg.evchargeking.com email.mg.evchargeking.com; do
               for t in NS A AAAA CNAME MX TXT; do
                 r=$(dig +short @$ns "$n" $t | tr '\n' ' ')
-                [ -n "$r" ] && echo "$n $t: $r"
+                if [ -n "$r" ]; then echo "$n $t: $r"; fi
               done
             done
           done
