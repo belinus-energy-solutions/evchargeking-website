@@ -100,10 +100,10 @@ jobs:
           n_new = 0
           for desc, url, code, pats in rules:
               cur = have.get(desc)
-              body = {"ActionType": 1, "ActionParameter1": url, "ActionParameter2": code, "Triggers": [{"Type": 0, "PatternMatches": pats, "PatternMatchingType": 0, "Parameter1": ""}],
+              body = {"ActionType": 1, "ActionParameter1": url, "ActionParameter2": code, "Triggers": [{"Type": 0, "PatternMatches": pats[i:i + 5], "PatternMatchingType": 0, "Parameter1": ""} for i in range(0, len(pats), 5)],
                       "TriggerMatchingType": 0, "Description": desc, "Enabled": True}
               if cur:
-                  same = cur.get("ActionParameter1") == url and str(cur.get("ActionParameter2")) == code and sorted(cur.get("Triggers", [{}])[0].get("PatternMatches", [])) == sorted(pats)
+                  same = cur.get("ActionParameter1") == url and str(cur.get("ActionParameter2")) == code and sorted(x for t in cur.get("Triggers", []) for x in t.get("PatternMatches", [])) == sorted(pats)
                   if same: continue
                   body["Guid"] = cur["Guid"]
               api("POST", f"/pullzone/{pz['Id']}/edgerules/addOrUpdate", body); n_new += 1
