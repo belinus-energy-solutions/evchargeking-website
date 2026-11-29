@@ -574,7 +574,7 @@ async function docsSyncOrder(o: any) {
   const l = mlang(o.lang), T = MT[l], c = o.customer || {}, name = c.first || c.company || "", done: string[] = [];
   const [so] = await odoo("sale.order", "read", [[o.odoo_id]], { fields: ["name", "invoice_ids", "picking_ids", "state"] });
   if (!so) return done;
-  if (Date.now() - new Date(o.paid_at).getTime() < 7 * 24 * 3600e3 && !(o.events || []).some((e: any) => e.mail === "confirmation" && e.mail_id)) {
+  if (MAIL_READY && Date.now() - new Date(o.paid_at).getTime() < 7 * 24 * 3600e3 && !(o.events || []).some((e: any) => e.mail === "confirmation" && e.mail_id)) {
     await sendConfirm(o); const { data: ev } = await db.from("evck_orders").select("events").eq("id", o.id).single();
     if ((ev?.events || []).some((e: any) => e.mail === "confirmation" && e.mail_id)) done.push("confirmation");
   }
@@ -622,8 +622,10 @@ async function docsSyncOrder(o: any) {
   }
   return done;
 }
+let MAIL_READY = false;          // set once the mail health check has delivered (no retry noise before that)
 async function docsSync() {
   if (!ODOO.key) return { error: "odoo_not_configured" };
+  MAIL_READY = MAIL_ON && !!(await db.rpc("evck_setting", { p_k: "mail_ok_at" })).data;
   const since = new Date(Date.now() - 90 * 24 * 3600e3).toISOString();
   const { data: rows } = await db.from("evck_orders").select("*").eq("status", "paid").eq("test", false).not("odoo_id", "is", null).gt("paid_at", since).order("paid_at", { ascending: false }).limit(200);
   const out: Record<string, string[]> = {}, errors: Record<string, string> = {};
