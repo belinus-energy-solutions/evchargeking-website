@@ -3,7 +3,7 @@ Version 1.0, en vigueur à partir du 30 novembre 2026.
 ## 1. Qui sommes-nous
 La présente politique s’applique au site et à la boutique en ligne evchargeking.com ainsi qu’à tous nos contacts avec les clients, visiteurs et partenaires commerciaux.
 Le responsable du traitement est Some BV, agissant sous le nom EVChargeking, une société du groupe Belinus, Probastraat 21, 2235 Westmeerbeek (Hulshout), Belgique, numéro d’entreprise 0829.249.337, RPM Anvers, division Turnhout, TVA BE 0829.249.337.
-Questions sur la vie privée : service@evchargeking.com, +32 475 44 36 69, ou par courrier à l’adresse ci-dessus.
+Questions sur la vie privée : service@evchargeking.com ou par courrier à l’adresse ci-dessus.
 ## 2. Quelles données nous traitons, pourquoi et sur quelle base
 - Commande : nom, e-mail, téléphone, adresses de facturation et de livraison, point relais choisi, nom de société et numéro de TVA (professionnels), produits et montants. Pour exécuter, livrer et facturer votre commande, ainsi que pour la garantie et le service client. Base : exécution du contrat.
 - Paiement : moyen de paiement, statut et référence. Mollie traite les données de votre carte ou de votre compte ; nous ne les voyons pas. Base : exécution du contrat.

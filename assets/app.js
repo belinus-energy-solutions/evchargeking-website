@@ -7,7 +7,7 @@ const SHOP_API="https://cbykdhbqfgjzodldavvy.supabase.co/functions/v1/evck-shop"
 let SHOP_MODE=null;function shopMode(){const el=document.getElementById("coMode");const show=m=>{const e=document.getElementById("coMode");if(e)e.hidden=String(m).startsWith("mollie-live")&&m!=="mollie-live-refused";};if(SHOP_MODE){show(SHOP_MODE);return;}fetch(SHOP_API,{cache:"no-store"}).then(r=>r.json()).then(j=>{SHOP_MODE=j.payments||"unknown";show(SHOP_MODE);}).catch(()=>{if(el)el.hidden=false;});}
 
 async function shopApi(path,body){const r=await fetch(SHOP_API+path,body?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}:{}); const j=await r.json().catch(()=>({error:"server"})); if(!r.ok)throw Object.assign(new Error(j.error||"server"),{code:j.error||"server",detail:j.detail}); return j;}
-const CO={name:"EVChargeking",legal:"Some BV",street:"Probastraat 21",zip:"2235",city:"Westmeerbeek",vat:"BE 0829.249.337",email:"service@evchargeking.com",phone:"+32 475 44 36 69"};
+const CO={name:"EVChargeking",legal:"Some BV",street:"Probastraat 21",zip:"2235",city:"Westmeerbeek",vat:"BE 0829.249.337",email:"service@evchargeking.com"};
 const VAT={BE:21,NL:21,FR:20,DE:19,AT:20,LU:17,DK:25,ES:21,PT:23,IE:23,SE:25,HU:27,LT:21,IT:22,PL:23,FI:25.5,CZ:21,SK:23,BG:20,HR:25,CY:19,EE:24,GR:24,LV:21,MT:18,RO:21,SI:22,GB:0,CH:0};
 const EU=new Set(["BE","NL","FR","DE","AT","LU","DK","ES","PT","IE","SE","HU","LT","IT","PL","FI","CZ","SK","BG","HR","CY","EE","GR","LV","MT","RO","SI"]);
 // DPD rates excl. VAT as charged on recent webshop orders in Odoo; tbc = no recent order to that country
@@ -292,7 +292,7 @@ function renderChrome(){
   $("footCols").innerHTML=`<div><img class="flogo" src="/img/logo.png" alt="EVChargeking"><div class="groupline">${t("group").replace(/<\/?b>/g,"")}</div><p style="margin:12px 0 14px;max-width:42ch">${esc(L(D.pages.about).split("\n")[0])}</p>${googleBadge(true)}<h4 style="margin:18px 0 8px">${t("follow")}</h4>${socialRow()}</div>
   <div><h4>${t("foot_shop")}</h4>${GROUPS.map(g=>`<a href="#cat-${g}">${t("g_"+g)}</a>`).join("")}<a href="#finder">${t("nav_finder")}</a></div>
   <div><h4>${t("foot_help")}</h4><a href="#support">${t("nav_support")}</a><a href="#terms">${t("terms_l")}</a><a href="#bterms">${t("bterms_l")}</a><a href="#privacy">${t("privacy")}</a><a href="#cookies" data-act="cookies">${t("ck_settings")}</a></div>
-  <div><h4>${t("contact")}</h4><p style="margin:0">${CO.name} · ${CO.legal}<br>${CO.street}, ${CO.zip} ${CO.city}, ${esc(cname("BE"))}<br>${t("vat")}: ${CO.vat}<br>${CO.email}<br>${CO.phone}</p></div>`;
+  <div><h4>${t("contact")}</h4><p style="margin:0">${CO.name} · ${CO.legal}<br>${CO.street}, ${CO.zip} ${CO.city}, ${esc(cname("BE"))}<br>${t("vat")}: ${CO.vat}<br>${CO.email}</p></div>`;
   $("footFine").innerHTML=`<span>© EVChargeking · ${t("group").replace(/<\/?b>/g,"")} · <a href="https://belinus.com">belinus.com</a></span><span>${["card","applepay","paypal","bancontact","ideal","klarna"].map(k=>L(PAY_NAME[k])).join(" · ")}</span>`;
 }
 
@@ -426,7 +426,7 @@ function renderSupport(){
   <p class="note" style="margin-top:22px">${t("sup_note")}</p></div>`;
 }
 function renderAbout(){
-  $("v-about").innerHTML=`<div class="wrap" style="padding-top:34px;padding-bottom:54px"><div class="feature"><div class="prose"><div class="eyebrow">${t("group").replace(/<\/?b>/g,"")}</div><h1 style="margin:8px 0 14px">${t("about_h")}</h1>${L(D.pages.about).split("\n").map(x=>`<p>${esc(x)}</p>`).join("")}<div class="notice">${t("about_group")} <a href="https://belinus.com">belinus.com</a></div><h3 style="margin-top:22px">${t("contact")}</h3><p>${CO.name} · ${CO.legal}<br>${CO.street}, ${CO.zip} ${CO.city}, ${esc(cname("BE"))}<br>${t("vat")}: ${CO.vat}<br>${CO.email} · ${CO.phone}</p><p><a class="btn" href="#support">${t("sup_contact")}</a></p></div>${photo("199_2","")}</div></div>`;
+  $("v-about").innerHTML=`<div class="wrap" style="padding-top:34px;padding-bottom:54px"><div class="feature"><div class="prose"><div class="eyebrow">${t("group").replace(/<\/?b>/g,"")}</div><h1 style="margin:8px 0 14px">${t("about_h")}</h1>${L(D.pages.about).split("\n").map(x=>`<p>${esc(x)}</p>`).join("")}<div class="notice">${t("about_group")} <a href="https://belinus.com">belinus.com</a></div><h3 style="margin-top:22px">${t("contact")}</h3><p>${CO.name} · ${CO.legal}<br>${CO.street}, ${CO.zip} ${CO.city}, ${esc(cname("BE"))}<br>${t("vat")}: ${CO.vat}<br>${CO.email}</p><p><a class="btn" href="#support">${t("sup_contact")}</a></p></div>${photo("199_2","")}</div></div>`;
 }
 function renderAccount(){
   const legal=CO.legal, rows=[["ev",t("acc_invoice")+" INV/2026/00000",L(PID[199].n),money(shown(PID[199].p))],["ev",t("acc_order")+" S00000",L(PID[60].n)+" · 7m",money(shown(gross(PID[60],[5])))],["other",t("acc_order")+" · Belinus Energy","Energywall",""]];

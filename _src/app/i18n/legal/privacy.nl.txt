@@ -3,7 +3,7 @@ Versie 1.0, geldig vanaf 30 november 2026.
 ## 1. Wie wij zijn
 Dit beleid geldt voor de website en webshop evchargeking.com en voor al onze contacten met klanten, bezoekers en zakenpartners.
 Verwerkingsverantwoordelijke is Some BV, handelend onder de naam EVChargeking, een bedrijf van de Belinus-groep, Probastraat 21, 2235 Westmeerbeek (Hulshout), België, ondernemingsnummer 0829.249.337, RPR Antwerpen, afdeling Turnhout, btw BE 0829.249.337.
-Vragen over privacy: service@evchargeking.com, +32 475 44 36 69, of per post op het adres hierboven.
+Vragen over privacy: service@evchargeking.com of per post op het adres hierboven.
 ## 2. Welke gegevens wij verwerken, waarom en op welke grond
 - Bestelling: naam, e-mail, telefoon, factuur- en leveradres, gekozen afhaalpunt, bedrijfsnaam en btw-nummer (zakelijk), producten en bedragen. Om uw bestelling uit te voeren, te leveren, te factureren en voor garantie en klantendienst. Grond: uitvoering van de overeenkomst.
 - Betaling: betaalmethode, status en referentie. Mollie verwerkt uw kaart- of rekeninggegevens, wij zien ze niet. Grond: uitvoering van de overeenkomst.
