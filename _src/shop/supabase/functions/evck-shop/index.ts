@@ -17,7 +17,7 @@
 //   EVCK_ALLOW_LIVE   set to 1 only at go-live.
 //   EVCK_LIVE_TEST    1 = real payments, Odoo order kept as quotation marked LIVE TEST (for a one-off live check).
 //   ODOO_URL, ODOO_DB, ODOO_USER, ODOO_API_KEY   Odoo API user (evck.odoo.com). Paid orders go to Odoo (see odooOrder).
-//   EVCK_CRON_KEY     key for /reminders/run, /docs/sync, /mail-preview, /mail-test (or the database scheduler key).  MAILGUN_API_KEY + MAILGUN_DOMAIN  e-mail (see sendMail).
+//   EVCK_CRON_KEY     key for /reminders/run, /docs/sync, /mail-preview, /mail-test (or the database scheduler key).  EVCK_MAILGUN_KEY + EVCK_MAILGUN_DOMAIN  e-mail (see sendMail).
 //   POST /odoo-preview {token}  what would be created in Odoo (writes nothing) · POST /odoo-retry {token}  retry a failed hand-over
 // E-mail + PDF documents: see "customer e-mails" below. Not done yet: portal account (TODO in onPaid()).
 // Deploy with verify_jwt = false (public endpoint; it does its own validation).
@@ -345,11 +345,12 @@ async function statusOf(token: string) {
 //   open invoice paid later        -> payment mail + Betalingsbevestiging PDF                  (docsSync)
 //   unfinished checkout (opt-in)   -> one reminder, no attachment                              (reminderRun)
 //
-// Secrets: MAILGUN_API_KEY, MAILGUN_DOMAIN (e.g. mg.evchargeking.com); EVCK_PDF_KEY (REST key of the PDF service).
-// Optional: MAILGUN_FROM, MAILGUN_BASE (default EU API), EVCK_MAIL_BCC (internal copy), EVCK_SITE_URL, EVCK_PDF_URL.
+// Secrets: EVCK_MAILGUN_KEY (sending key of mg.evchargeking.com), EVCK_MAILGUN_DOMAIN (mg.evchargeking.com); EVCK_PDF_KEY (REST key of the PDF service).
+// NOT MAILGUN_API_KEY / MAILGUN_DOMAIN: those belong to the Belinus portal functions in the same project (mg.belinus.com).
+// Optional: EVCK_MAILGUN_FROM, EVCK_MAILGUN_BASE (default EU API), EVCK_MAIL_BCC (internal copy), EVCK_SITE_URL, EVCK_PDF_URL.
 // Without the Mailgun secrets nothing is sent; without EVCK_PDF_KEY mails go out without attachment (logged on the order).
-const MG = { key: Deno.env.get("MAILGUN_API_KEY") || "", domain: Deno.env.get("MAILGUN_DOMAIN") || "", from: Deno.env.get("MAILGUN_FROM") || "EVChargeking <noreply@evchargeking.com>",
-  base: (Deno.env.get("MAILGUN_BASE") || "https://api.eu.mailgun.net").replace(/\/+$/, ""), bcc: Deno.env.get("EVCK_MAIL_BCC") || "" };
+const MG = { key: Deno.env.get("EVCK_MAILGUN_KEY") || "", domain: Deno.env.get("EVCK_MAILGUN_DOMAIN") || "", from: Deno.env.get("EVCK_MAILGUN_FROM") || "EVChargeking <noreply@evchargeking.com>",
+  base: (Deno.env.get("EVCK_MAILGUN_BASE") || "https://api.eu.mailgun.net").replace(/\/+$/, ""), bcc: Deno.env.get("EVCK_MAIL_BCC") || "" };
 const MAIL_ON = !!(MG.key && MG.domain);
 const PDF = { url: (Deno.env.get("EVCK_PDF_URL") || "https://mc-o3dciawlm0.bunny.run").replace(/\/+$/, ""), key: Deno.env.get("EVCK_PDF_KEY") || "" };
 const SITE = (Deno.env.get("EVCK_SITE_URL") || "https://evchargeking-website.b-cdn.net").replace(/\/+$/, "");
