@@ -359,17 +359,27 @@ const SITE = (Deno.env.get("EVCK_SITE_URL") || "https://evchargeking-website.b-c
 const REPLY_TO = "service@evchargeking.com";
 const BRAND = "#080dd4";
 type Att = { name: string; bytes: Uint8Array };
-async function sendMail(m: { to: string; subject: string; html: string; text: string; tag: string; bcc?: string; att?: Att[] }) {
+// Until mg.evchargeking.com has delivered once (mail health check), customer mails go out through the verified Belinus
+// domain of the portal functions (MAILGUN_API_KEY / MAILGUN_DOMAIN, read only) as "EVChargeking <noreply@belinus.com>".
+const FB = { key: Deno.env.get("MAILGUN_API_KEY") || "", domain: Deno.env.get("MAILGUN_DOMAIN") || "", from: "EVChargeking <noreply@belinus.com>" };
+let okCache = { v: false, at: 0 };
+async function evckReady() {
+  if (Date.now() - okCache.at > 120000) { const { data } = await db.rpc("evck_setting", { p_k: "mail_ok_at" }); okCache = { v: !!data, at: Date.now() }; }
+  return okCache.v;
+}
+async function sendMail(m: { to: string; subject: string; html: string; text: string; tag: string; bcc?: string; att?: Att[] }, own = false) {
   if (!MAIL_ON) return { sent: false, reason: "mail_not_configured" };
+  let key = MG.key, domain = MG.domain, from = MG.from, via = MG.domain;
+  if (!own && FB.key && FB.domain && !(await evckReady())) { key = FB.key; domain = FB.domain; from = FB.from; via = FB.domain; }
   const f = new FormData();
-  f.append("from", MG.from); f.append("to", m.to); f.append("subject", m.subject); f.append("html", m.html); f.append("text", m.text);
+  f.append("from", from); f.append("to", m.to); f.append("subject", m.subject); f.append("html", m.html); f.append("text", m.text);
   f.append("h:Reply-To", REPLY_TO); f.append("o:tag", m.tag); f.append("o:tracking", "no");
   if (m.bcc) f.append("bcc", m.bcc);
   for (const a of m.att || []) f.append("attachment", new Blob([a.bytes], { type: "application/pdf" }), a.name);
-  const r = await fetch(`${MG.base}/v3/${MG.domain}/messages`, { method: "POST", body: f, signal: AbortSignal.timeout(30000), headers: { authorization: "Basic " + btoa("api:" + MG.key) } });
+  const r = await fetch(`${MG.base}/v3/${domain}/messages`, { method: "POST", body: f, signal: AbortSignal.timeout(30000), headers: { authorization: "Basic " + btoa("api:" + key) } });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`mailgun ${r.status}: ${j?.message || ""}`.slice(0, 300));
-  return { sent: true, id: j.id };
+  if (!r.ok) throw new Error(`mailgun ${r.status} (${via}): ${j?.message || ""}`.slice(0, 300));
+  return { sent: true, id: j.id, via };
 }
 const DOCFOLDER: Record<string, string> = { orderbevestiging: "Orderbevestigingen", leveringsbon: "Leveringsbonnen", factuur: "Facturen", creditnota: "Creditnotas", betalingsbevestiging: "Betalingen" };
 const DOCFILE: Record<string, string> = { orderbevestiging: "Orderbevestiging", leveringsbon: "Leveringsbon", factuur: "Factuur", creditnota: "Creditnota", betalingsbevestiging: "Betalingsbevestiging" };
@@ -518,7 +528,7 @@ async function mailOnce(o: any, key: string, build: () => Promise<{ to: string; 
   if ((cur?.events || []).some((e: any) => e.mail === key && e.mail_id)) return false;            // never twice
   if (!o.email) return false;
   try { const m = await build(); const r = await sendMail({ ...m, bcc: MG.bcc || undefined });
-    await addEvent(o.id, r.sent ? { mail: key, mail_id: r.id, ...(m.note || {}) } : { mail: key, skipped: r.reason }); return r.sent; }
+    await addEvent(o.id, r.sent ? { mail: key, mail_id: r.id, via: (r as any).via, ...(m.note || {}) } : { mail: key, skipped: r.reason }); return r.sent; }
   catch (e) { await addEvent(o.id, { mail: key, mail_error: String((e as Error).message).slice(0, 300) }); return false; }
 }
 async function sendConfirm(o: any) {
@@ -625,7 +635,7 @@ async function docsSyncOrder(o: any) {
 let MAIL_READY = false;          // set once the mail health check has delivered (no retry noise before that)
 async function docsSync() {
   if (!ODOO.key) return { error: "odoo_not_configured" };
-  MAIL_READY = MAIL_ON && !!(await db.rpc("evck_setting", { p_k: "mail_ok_at" })).data;
+  MAIL_READY = MAIL_ON && (!!(FB.key && FB.domain) || await evckReady());
   const since = new Date(Date.now() - 90 * 24 * 3600e3).toISOString();
   const { data: rows } = await db.from("evck_orders").select("*").eq("status", "paid").eq("test", false).not("odoo_id", "is", null).gt("paid_at", since).order("paid_at", { ascending: false }).limit(200);
   const out: Record<string, string[]> = {}, errors: Record<string, string> = {};
@@ -696,7 +706,7 @@ async function mailHealth(force = false) {
   const l: ML = "nl", T = MT.nl, when = new Date().toLocaleString("nl-BE", { timeZone: "Europe/Brussels" });
   const body = hello(l, "team") + p(h(`Dit is een automatische test van ${MG.from}. Als je dit leest, werken de automatische e-mails van de webshop (orderbevestiging, factuur, verzending, creditnota, herinnering).`)) + facts([["Domein", h(MG.domain)], ["Verstuurd", h(when)]]);
   try {
-    const r = await sendMail({ to: HEALTH_TO.join(","), bcc: MG.bcc || undefined, subject: "EVChargeking: automatische e-mails werken", html: layout(l, "Test van noreply@evchargeking.com", body, T.why), text: mailText(l, "team", ["Automatische test: de e-mails van de webshop werken.", `Domein: ${MG.domain} · ${when}`]), tag: "health" });
+    const r = await sendMail({ to: HEALTH_TO.join(","), bcc: MG.bcc || undefined, subject: "EVChargeking: automatische e-mails werken", html: layout(l, "Test van noreply@evchargeking.com", body, T.why), text: mailText(l, "team", ["Automatische test: de e-mails van de webshop werken.", `Domein: ${MG.domain} · ${when}`]), tag: "health" }, true);
     if (r.sent) { await db.rpc("evck_setting_set", { p_k: "mail_ok_at", p_v: new Date().toISOString() }); await db.rpc("evck_setting_set", { p_k: "mail_last", p_v: JSON.stringify({ at: new Date().toISOString(), sent: r.id }) }); return { ok: true, sent: r.id, to: HEALTH_TO }; }
     return { ok: false, reason: r.reason };
   } catch (e) {
@@ -710,7 +720,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
   const url = new URL(req.url), path = url.pathname.replace(/^.*\/evck-shop/, "") || "/";
   try {
-    if (req.method === "GET" && path === "/") return json(req, { ok: true, service: "evck-shop", mail: MAIL_ON ? "mailgun" : "off", mail_check: MAIL_ON ? ((await db.rpc("evck_setting", { p_k: "mail_ok_at" })).data ? "delivered" : "waiting") : "off", payments: MOLLIE ? (MOLLIE.startsWith("test_") ? "mollie-test" : ALLOW_LIVE ? (LIVE_TEST ? "mollie-live-test" : "mollie-live") : "mollie-live-refused") : "simulator", products: Object.keys((await cat()).products).length });
+    if (req.method === "GET" && path === "/") return json(req, { ok: true, service: "evck-shop", mail: MAIL_ON ? "mailgun" : "off", mail_check: MAIL_ON ? ((await evckReady()) ? "delivered" : "waiting") : "off", mail_from: MAIL_ON ? ((await evckReady()) || !FB.key ? MG.from : FB.from) : null, payments: MOLLIE ? (MOLLIE.startsWith("test_") ? "mollie-test" : ALLOW_LIVE ? (LIVE_TEST ? "mollie-live-test" : "mollie-live") : "mollie-live-refused") : "simulator", products: Object.keys((await cat()).products).length });
     if (req.method === "GET" && path === "/unsubscribe") {
       await unsubscribe(str(url.searchParams.get("o"), 60));
       return new Response("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>EVChargeking</title><body style='font-family:Arial,sans-serif;background:#000;color:#fff;display:grid;place-items:center;min-height:90vh;text-align:center'><div><p style='letter-spacing:.2em;color:#8f95ff'>EVCHARGEKING</p><h1 style='font-weight:400'>Afgemeld &middot; D\u00e9sinscrit &middot; Unsubscribed</h1><p>Je krijgt geen herinnering meer. &middot; Vous ne recevrez plus de rappel. &middot; You will not get any more reminders.</p></div>", { headers: { "content-type": "text/html; charset=utf-8" } });
