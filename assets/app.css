@@ -645,3 +645,10 @@ label.f input.bad{border-color:var(--bad)!important;box-shadow:0 0 0 3px color-m
 /* mobile go-live fixes: no iOS zoom on focus, bigger tap targets, toast never over the cart button */
 @media (max-width:640px){label.f input,label.f select,label.f textarea{font-size:16px}.seg button{min-height:40px}.toast{bottom:auto;top:84px;transform:translateX(-50%) translateY(-220%)}.toast.show{transform:translateX(-50%)}.linkbtn{padding:8px 0}}
 @media (max-width:420px){.paygrid{grid-template-columns:1fr}}
+/* like + share: one tidy block, icons never wrap on phones */
+.sharerow{justify-content:space-between;gap:12px 18px}
+.sharerow .shr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sharerow .shi{display:flex;gap:6px;flex-wrap:nowrap}
+.sharerow .sl{margin:0}
+@media (max-width:480px){.sharerow{flex-direction:column;align-items:stretch}.sharerow .likebtn{justify-content:center}.sharerow .shr{flex-direction:column;align-items:flex-start;gap:8px}.sharerow .shi{gap:5px}.social a,.sharerow a,.sharerow button:not(.likebtn){width:40px;height:40px}}
+@media (max-width:360px){.social a,.sharerow a,.sharerow button:not(.likebtn){width:34px;height:34px}}

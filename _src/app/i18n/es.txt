@@ -140,8 +140,8 @@ U:follow§Siga a EVChargeking
 U:share§Compartir
 U:share_copy§Copiar enlace
 U:copied§Enlace copiado
-U:like§Guardar
-U:liked§Guardado
+U:like§Me gusta
+U:liked§En tus favoritos
 U:favs§Favoritos
 U:promo_eb§Oferta de fin de año
 U:promo_h§{pct} % de descuento en el ETAPpro 11
@@ -526,3 +526,45 @@ E:12§La instalación es sencilla; la puesta en marcha se hace con la aplicació
 E:13§Como el ETAPpro es tan inteligente, puede ahorrar cada año una cantidad apreciable en su factura eléctrica.
 E:14§Por supuesto, el ETAPpro es compatible con todas las plataformas CPO (OCPP 1.6) y admite además llamadas API y comunicación Modbus, lo que permite integrarlo con cualquier sistema de gestión energética.
 E:15§Para más información, visite nuestro sitio web ETAP.pro
+U:follow_on§Sigue a EVChargeking en {n}
+U:share_on§Compartir en {n}
+U:like_h§Añadir a tus favoritos
+U:liked_h§Quitar de tus favoritos
+U:liked_t§Añadido a tus favoritos
+U:unliked_t§Quitado de tus favoritos
+U:share_etap§El cargador ETAPpro fabricado en Bélgica, a la venta en línea en EVChargeking.
+U:acc_eb§Portal de servicio Belinus
+U:acc_h§Un solo acceso para todas las empresas Belinus
+U:acc_p§EVChargeking es una empresa del grupo Belinus. Tu cuenta de cliente está en el portal de servicio Belinus, el punto único para los clientes de todas las empresas Belinus. Accedes con la dirección de correo electrónico de tu pedido de EVChargeking.
+U:acc_l1§Tus pedidos, facturas y seguimiento de envíos de EVChargeking
+U:acc_l2§Incidencias de servicio y garantía de tus cables y tu ETAPpro
+U:acc_l3§El mismo acceso si también tienes una batería doméstica Belinus
+U:acc_btn§Acceder en portal.belinus.com
+U:acc_new§¿Eres nuevo? Tu cuenta se crea automáticamente con tu primer pedido.
+U:acc_docs_h§Tus documentos de EVChargeking siguen siendo de EVChargeking
+U:acc_docs_p§En el portal, cada pedido y cada factura indica de qué empresa procede. Los documentos de EVChargeking llevan el nombre y el logotipo de EVChargeking y los emite {legal}.
+U:acc_ex§Ejemplo de la vista del portal
+U:acc_all§Todas las empresas
+U:acc_order§Pedido
+U:acc_invoice§Factura
+U:acc_issued§Emitido por EVChargeking · {legal} · {vat}
+U:acc_other§Los documentos de otras empresas Belinus aparecen en la misma lista, con su propio nombre.
+U:loc_p§Lo hemos tomado de la configuración de tu navegador. Puedes cambiarlo cuando quieras en la parte superior de la página.
+U:ref§ID de producto en Odoo
+U:pw§Contraseña
+U:pw_h§Al menos 8 caracteres
+U:signin_demo§Vista previa: el acceso aún no está conectado
+U:sup_ticket§Incidencia de servicio
+U:sup_contact§Contacto
+U:sup_contact_p§Escríbenos sobre cualquier cuestión relacionada con nuestra empresa o nuestros servicios. Te responderemos lo antes posible.
+U:name§Tu nombre
+U:subject§Asunto
+U:descr§Descripción
+U:question§Pregunta
+U:serial§Número de serie del aparato
+U:serial_h§Lo encontrarás bajo el código de barras de la etiqueta gris.
+U:attach§Archivo adjunto
+U:submit§Enviar
+U:not_sent§Prototipo: el formulario no se ha enviado
+U:notes§Notas de revisión y desarrollo
+U:share_mail§Compartir por correo electrónico

@@ -1,10 +1,10 @@
 ## Politique de confidentialité
 ## À propos de nous - Déclaration de confidentialité
-evChargeking est une société belge qui propose des accessoires de recharge aux propriétaires de véhicules électriques, avec un léger accent sur les modèles Tesla.
+EVChargeking est une société belge qui propose des accessoires de recharge aux propriétaires de véhicules électriques, avec un léger accent sur les modèles Tesla.
 Pour les Tesla Model S, Model X et Model 3, nous avons développé une petite application intégrée dans le connecteur côté véhicule, qui vous permet d'ouvrir très facilement la trappe de charge, mais aussi d'arrêter la charge et de déverrouiller le connecteur d'une simple pression sur un bouton, sans devoir utiliser la clé de la voiture ni l'écran tactile. Une solution très pratique, extrêmement appréciée de tous nos clients !
 Nous vendons nos produits uniquement en ligne et par l'intermédiaire de distributeurs.
 L'objectif d'EVChargeking est de continuer à fournir aux propriétaires de véhicules électriques les solutions les plus récentes et les plus pratiques pour recharger leurs véhicules. Nous sommes convaincus que l'avenir de l'automobile est électrique !
-evChargeking - Some bv
+EVChargeking - Some bv
 Probastraat 21
 2235 Westmeerbeek
 Belgique

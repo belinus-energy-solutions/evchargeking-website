@@ -68,26 +68,80 @@ def shop_catalog():
     (ROOT / "assets" / "shop-catalog.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 shop_catalog()
 
-# 1b. share images: 1200x630 JPEG per product, category and a default one (what WhatsApp, Facebook, LinkedIn and X show)
-from PIL import Image
-def share_image(src, dest):
-    W, H = 1200, 630; card = Image.new("RGB", (W, H), "#f4f5f6")
-    im = Image.open(src).convert("RGB"); im.thumbnail((W - 120, H - 150), Image.LANCZOS)
-    card.paste(im, ((W - im.width) // 2, 40 + (H - 150 - im.height) // 2))
-    logo = Image.open(ROOT / "img" / "logo.png").convert("RGBA"); logo.thumbnail((300, 40), Image.LANCZOS)
-    card.paste(logo, (60, H - 40 - logo.height), logo)
-    dest.parent.mkdir(exist_ok=True); card.save(dest, "JPEG", quality=86, optimize=True, progressive=True)
+# 1b. share images: 1200x630 JPEG per page and language, in the site's look (what WhatsApp, Facebook, LinkedIn and X show)
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import io, tempfile
+from fontTools.ttLib import TTFont
+_FONTS = {}
+def font(name, size):
+    if name not in _FONTS:
+        t = TTFont(str(ROOT / "fonts" / name)); t.flavor = None; b = io.BytesIO(); t.save(b); _FONTS[name] = b.getvalue()
+    return ImageFont.truetype(io.BytesIO(_FONTS[name]), size)
+def _bg():
+    W, H = 1200, 630; bg = Image.new("RGB", (W, H), "#000000")
+    glow = Image.new("RGB", (W, H), "#000000"); ImageDraw.Draw(glow).ellipse((560, -420, 1500, 360), fill="#0b10a8")
+    bg = Image.blend(bg, glow.filter(ImageFilter.GaussianBlur(170)), 0.85)
+    d = ImageDraw.Draw(bg); d.rectangle((0, H - 8, W, H), fill="#080dd4"); return bg
+_BG = None
+def _wrap(d, text, f, width, maxlines):
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        t = (cur + " " + w).strip()
+        if d.textlength(t, font=f) <= width: cur = t
+        else:
+            if cur: lines.append(cur)
+            cur = w
+    if cur: lines.append(cur)
+    if len(lines) > maxlines:
+        lines = lines[:maxlines]; last = lines[-1]
+        while d.textlength(last + "…", font=f) > width and " " in last: last = last.rsplit(" ", 1)[0]
+        lines[-1] = last + "…"
+    return lines
+def share_image(src, dest, card=None):
+    global _BG
+    W, H = 1200, 630
+    if _BG is None: _BG = _bg()
+    im = _BG.copy(); d = ImageDraw.Draw(im)
+    # product photo on a white rounded panel, right
+    px, py, ps = 660, 70, 470
+    panel = Image.new("RGB", (ps, ps), "#ffffff"); ph = Image.open(src).convert("RGB"); ph.thumbnail((ps - 56, ps - 56), Image.LANCZOS)
+    panel.paste(ph, ((ps - ph.width) // 2, (ps - ph.height) // 2))
+    mask = Image.new("L", (ps, ps), 0); ImageDraw.Draw(mask).rounded_rectangle((0, 0, ps - 1, ps - 1), 28, fill=255)
+    im.paste(panel, (px, py), mask)
+    # logo, white
+    logo = Image.open(ROOT / "img" / "logo.png").convert("RGBA"); logo.thumbnail((330, 44), Image.LANCZOS)
+    white = Image.new("RGBA", logo.size, (255, 255, 255, 255)); white.putalpha(logo.getchannel("A"))
+    im.paste(white, (64, 70), white)
+    if card:
+        x, wmax = 64, 540
+        eb = (card.get("eb") or "").upper(); fe = font("space-grotesk-latin.woff2", 22)
+        d.ellipse((x, 222, x + 10, 232), fill="#6d74ff")
+        sp = 3.2; cx = x + 22
+        for ch in eb:
+            d.text((cx, 214), ch, font=fe, fill="#8f95ff"); cx += d.textlength(ch, font=fe) + sp
+        for size in (58, 52, 46, 40):
+            ft = font("ArialNova.woff2", size); lines = _wrap(d, card.get("t") or "", ft, wmax, 4)
+            if len(lines) <= 3 or size == 40: break
+        y = 262
+        for ln in lines: d.text((x, y), ln, font=ft, fill="#ffffff"); y += int(size * 1.14)
+        fs = font("ArialNova-Light.woff2", 22)
+        d.text((x, H - 86), card.get("sub") or "", font=fs, fill="#a9b0ba")
+        d.text((x, H - 54), "evchargeking.com", font=font("ArialNova-Bold.woff2", 22), fill="#ffffff")
+    dest.parent.mkdir(exist_ok=True); im.save(dest, "JPEG", quality=86, optimize=True, progressive=True)
 def logo_png():
     logo = Image.open(ROOT / "img" / "logo.png").convert("RGBA"); logo.thumbnail((560, 120), Image.LANCZOS)
     c = Image.new("RGB", (640, 640), "white"); c.paste(logo, ((640 - logo.width) // 2, (640 - logo.height) // 2), logo); c.save(ROOT / "share" / "logo.png")
 SHARE = {}
-def share_for(key, webp):
-    if key not in SHARE:
+def share_for(key, webp, lang=None, card=None):
+    k = key + ("-" + lang if lang else "")
+    if k not in SHARE:
         f = ROOT / webp.lstrip("/")
         if not f.exists(): return SHARE.get("default")
-        share_image(f, ROOT / "share" / (key + ".jpg")); SHARE[key] = "/share/" + key + ".jpg"
-    return SHARE[key]
-(ROOT / "share").mkdir(exist_ok=True); share_for("default", "/img/199_big.webp"); logo_png()
+        share_image(f, ROOT / "share" / (k + ".jpg"), card); SHARE[k] = "/share/" + k + ".jpg"
+    return SHARE[k]
+(ROOT / "share").mkdir(exist_ok=True)
+for old in (ROOT / "share").glob("*.jpg"): old.unlink()
+share_for("default", "/img/199_big.webp"); logo_png()
 
 # 2. local server: any address without a file extension gets the empty shell, so the app can render it
 class H(http.server.SimpleHTTPRequestHandler):
@@ -108,7 +162,7 @@ def ld(obj): return '<script type="application/ld+json">' + json.dumps(obj, ensu
 
 def head(meta, paths, lang, allpaths):
     e = html.escape; url = SITE + paths[lang]
-    img = SITE + (share_for(meta["share"], meta["image"]) or SHARE["default"])
+    img = SITE + (share_for(meta["share"], meta["image"], lang, meta.get("card")) or SHARE["default"])
     h = [f"<title>{e(meta['title'])}</title>", f'<meta name="description" content="{e(meta["desc"])}">', f'<link rel="canonical" href="{url}">']
     h += [f'<link rel="alternate" hreflang="{l}" href="{SITE}{paths[l]}">' for l in LANGS]
     h.append(f'<link rel="alternate" hreflang="x-default" href="{SITE}{paths["en"]}">')
