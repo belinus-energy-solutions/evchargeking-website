@@ -17,9 +17,9 @@
 //   EVCK_ALLOW_LIVE   set to 1 only at go-live.
 //   EVCK_LIVE_TEST    1 = real payments, Odoo order kept as quotation marked LIVE TEST (for a one-off live check).
 //   ODOO_URL, ODOO_DB, ODOO_USER, ODOO_API_KEY   Odoo API user (evck.odoo.com). Paid orders go to Odoo (see odooOrder).
-//   EVCK_CRON_KEY     key for the scheduled /reminders/run call. MAILGUN_API_KEY  e-mail (not yet active).
+//   EVCK_CRON_KEY     key for /reminders/run, /mail-preview, /mail-test.  MAILGUN_API_KEY + MAILGUN_DOMAIN  e-mail (see sendMail).
 //   POST /odoo-preview {token}  what would be created in Odoo (writes nothing) · POST /odoo-retry {token}  retry a failed hand-over
-// Not done here yet: e-mails (Mailgun), portal account. Hooks are marked TODO in onPaid().
+// E-mail: order confirmation after payment, one checkout reminder (opt-in). Not done yet: portal account (TODO in onPaid()).
 // Deploy with verify_jwt = false (public endpoint; it does its own validation).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -137,7 +137,9 @@ async function setStatus(o: any, status: string, extra: Record<string, unknown> 
 async function onPaid(o: any) {
   // Odoo first; a failure here never undoes the payment: it is logged on the order and can be retried with /odoo-retry.
   try { const { data: fresh } = await db.from("evck_orders").select("*").eq("id", o.id).single(); await odooOrder(fresh || o); } catch (e) { console.error(e); await addEvent(o.id, { odoo_error: String((e as Error).message).slice(0, 300) }); }
-  // TODO: confirmation e-mail through Mailgun, customer account in the service portal.
+  // confirmation e-mail (Mailgun); never blocks the order
+  try { const { data: fresh } = await db.from("evck_orders").select("*").eq("id", o.id).single(); await sendConfirm(fresh || o); } catch (e) { console.error(e); }
+  // TODO: customer account in the service portal.
 }
 
 // ---------- paid order -> Odoo (evck.odoo.com, company EVChargeking) ----------
@@ -329,9 +331,146 @@ async function statusOf(token: string) {
     point: o.totals?.point ? { name: o.totals.point.name, street: o.totals.point.street, house_number: o.totals.point.house_number, postal_code: o.totals.point.postal_code, city: o.totals.point.city } : null, email: String(o.email).replace(/^(.).*(@.*)$/, "$1***$2") };
 }
 
+// ---------- e-mail (Mailgun, EU region) ----------
+// Secrets: MAILGUN_API_KEY, MAILGUN_DOMAIN (sending domain, e.g. mg.evchargeking.com).
+// Optional: MAILGUN_FROM (default "EVChargeking <noreply@evchargeking.com>"), MAILGUN_BASE (default EU API),
+//           EVCK_MAIL_BCC (internal copy of every order confirmation), EVCK_SITE_URL (links in the mails).
+// Without MAILGUN_API_KEY and MAILGUN_DOMAIN nothing is sent; the order flow is unchanged.
+const MG = { key: Deno.env.get("MAILGUN_API_KEY") || "", domain: Deno.env.get("MAILGUN_DOMAIN") || "", from: Deno.env.get("MAILGUN_FROM") || "EVChargeking <noreply@evchargeking.com>",
+  base: (Deno.env.get("MAILGUN_BASE") || "https://api.eu.mailgun.net").replace(/\/+$/, ""), bcc: Deno.env.get("EVCK_MAIL_BCC") || "" };
+const MAIL_ON = !!(MG.key && MG.domain);
+const SITE = (Deno.env.get("EVCK_SITE_URL") || "https://evchargeking-website.b-cdn.net").replace(/\/+$/, "");
+const REPLY_TO = "service@evchargeking.com";
+async function sendMail(m: { to: string; subject: string; html: string; text: string; tag: string; bcc?: string }) {
+  if (!MAIL_ON) return { sent: false, reason: "mail_not_configured" };
+  const f = new FormData();
+  f.append("from", MG.from); f.append("to", m.to); f.append("subject", m.subject); f.append("html", m.html); f.append("text", m.text);
+  f.append("h:Reply-To", REPLY_TO); f.append("o:tag", m.tag); f.append("o:tracking", "no");
+  if (m.bcc) f.append("bcc", m.bcc);
+  const r = await fetch(`${MG.base}/v3/${MG.domain}/messages`, { method: "POST", body: f, signal: AbortSignal.timeout(15000), headers: { authorization: "Basic " + btoa("api:" + MG.key) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`mailgun ${r.status}: ${j?.message || ""}`.slice(0, 300));
+  return { sent: true, id: j.id };
+}
+
+type ML = "nl" | "fr" | "en";
+const mlang = (l: string): ML => (l === "nl" || l === "fr" ? l : "en");
+const MT: Record<ML, Record<string, string>> = {
+  nl: {
+    c_subj: "Bedankt voor je bestelling {n}", c_pre: "We hebben je betaling ontvangen.", c_hi: "Hallo {name},",
+    c_p1: "Bedankt voor je bestelling bij EVChargeking. We hebben je betaling goed ontvangen en gaan meteen aan de slag.",
+    c_p2: "Je krijgt een bericht met de track-and-trace zodra je pakket vertrekt.",
+    order: "Bestelling", date: "Datum", paid: "Betaald met", qty: "Aantal", sub: "Producten excl. btw", ship: "Levering excl. btw", free: "Gratis",
+    vat: "Btw {r}%", vat0: "Btw verlegd (art. 196 btw-richtlijn)", vatx: "Geen EU-btw (export)", total: "Totaal",
+    deliv_home: "Leveradres", deliv_pickup: "Afhaalpunt", invoice_to: "Factuur aan", status: "Bekijk je bestelling",
+    withdraw: "Je hebt 14 dagen bedenktijd vanaf de levering, ook voor kabels op maat. Meer info in onze algemene voorwaarden.",
+    terms: "Algemene voorwaarden", terms_b: "Algemene voorwaarden voor zakelijke klanten", help: "Vragen? Antwoord gewoon op deze e-mail of schrijf naar {mail}.",
+    r_subj: "Je bestelling bij EVChargeking is nog niet afgerond", r_pre: "Je winkelmand staat nog voor je klaar.", r_p1: "Je was een bestelling aan het plaatsen, maar de betaling is niet afgerond. Je winkelmand staat nog voor je klaar.",
+    r_btn: "Bestelling afronden", r_p2: "Liever niet? Dan hoef je niets te doen. Dit is de enige herinnering die je krijgt.", unsub: "Geen herinneringen meer",
+    foot: "EVChargeking is een handelsnaam van Some BV · Probastraat 21, 2235 Westmeerbeek (Hulshout), België · btw BE 0829.249.337 · een bedrijf van de Belinus-groep",
+    why_r: "Je krijgt deze e-mail omdat je bij het afrekenen koos voor één herinnering.", why_c: "Je krijgt deze e-mail omdat je een bestelling plaatste op evchargeking.com.",
+  },
+  fr: {
+    c_subj: "Merci pour votre commande {n}", c_pre: "Nous avons bien reçu votre paiement.", c_hi: "Bonjour {name},",
+    c_p1: "Merci pour votre commande chez EVChargeking. Nous avons bien reçu votre paiement et nous nous mettons au travail.",
+    c_p2: "Vous recevrez un message avec le suivi dès que votre colis sera expédié.",
+    order: "Commande", date: "Date", paid: "Payé par", qty: "Quantité", sub: "Produits HTVA", ship: "Livraison HTVA", free: "Gratuite",
+    vat: "TVA {r} %", vat0: "Autoliquidation (art. 196 directive TVA)", vatx: "Pas de TVA UE (export)", total: "Total",
+    deliv_home: "Adresse de livraison", deliv_pickup: "Point relais", invoice_to: "Facturé à", status: "Voir votre commande",
+    withdraw: "Vous disposez de 14 jours de rétractation à compter de la livraison, y compris pour les câbles sur mesure. Plus d'infos dans nos conditions générales.",
+    terms: "Conditions générales", terms_b: "Conditions générales pour clients professionnels", help: "Une question ? Répondez simplement à cet e-mail ou écrivez à {mail}.",
+    r_subj: "Votre commande chez EVChargeking n'est pas encore finalisée", r_pre: "Votre panier vous attend toujours.", r_p1: "Vous étiez en train de passer commande, mais le paiement n'a pas abouti. Votre panier vous attend toujours.",
+    r_btn: "Finaliser ma commande", r_p2: "Pas intéressé ? Vous n'avez rien à faire. C'est le seul rappel que vous recevrez.", unsub: "Ne plus recevoir de rappels",
+    foot: "EVChargeking est une dénomination commerciale de Some BV · Probastraat 21, 2235 Westmeerbeek (Hulshout), Belgique · TVA BE 0829.249.337 · une société du groupe Belinus",
+    why_r: "Vous recevez cet e-mail car vous avez demandé un rappel lors de votre commande.", why_c: "Vous recevez cet e-mail car vous avez passé une commande sur evchargeking.com.",
+  },
+  en: {
+    c_subj: "Thank you for your order {n}", c_pre: "We have received your payment.", c_hi: "Hello {name},",
+    c_p1: "Thank you for ordering from EVChargeking. We have received your payment and are getting to work.",
+    c_p2: "You will get a message with the tracking link as soon as your parcel leaves.",
+    order: "Order", date: "Date", paid: "Paid with", qty: "Qty", sub: "Products excl. VAT", ship: "Delivery excl. VAT", free: "Free",
+    vat: "VAT {r}%", vat0: "VAT reverse charge (art. 196 VAT Directive)", vatx: "No EU VAT (export)", total: "Total",
+    deliv_home: "Delivery address", deliv_pickup: "Pickup point", invoice_to: "Invoice to", status: "View your order",
+    withdraw: "You have 14 days to withdraw from the purchase after delivery, made-to-order cables included. See our terms and conditions.",
+    terms: "Terms and conditions", terms_b: "Terms and conditions for business customers", help: "Questions? Just reply to this e-mail or write to {mail}.",
+    r_subj: "Your EVChargeking order is not finished yet", r_pre: "Your basket is still waiting for you.", r_p1: "You were placing an order, but the payment was not completed. Your basket is still waiting for you.",
+    r_btn: "Finish my order", r_p2: "Not interested? Then there is nothing to do. This is the only reminder you will get.", unsub: "No more reminders",
+    foot: "EVChargeking is a trade name of Some BV · Probastraat 21, 2235 Westmeerbeek (Hulshout), Belgium · VAT BE 0829.249.337 · a company of the Belinus group",
+    why_r: "You get this e-mail because you asked for one reminder at checkout.", why_c: "You get this e-mail because you placed an order on evchargeking.com.",
+  },
+};
+const PAYNAME: Record<string, string> = { creditcard: "Card", bancontact: "Bancontact", ideal: "iDEAL", paypal: "PayPal", applepay: "Apple Pay", googlepay: "Google Pay", klarna: "Klarna", banktransfer: "Bank transfer", kbc: "KBC/CBC", belfius: "Belfius", eps: "EPS", przelewy24: "Przelewy24", twint: "TWINT", trustly: "Trustly", satispay: "Satispay", mobilepay: "MobilePay", blik: "BLIK", simulator: "Test" };
+const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
+const h = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+const eur = (n: number, l: ML) => "€ " + Number(n || 0).toFixed(2).replace(".", l === "en" ? "." : ",");
+
+// one layout for every mail: black header with the wordmark, white body (readable in every mail client), grey footer
+function layout(l: ML, pre: string, body: string, why: string, extraFoot = "") {
+  return `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>EVChargeking</title></head>
+<body style="margin:0;padding:0;background:#f2f2f4;font-family:Helvetica,Arial,sans-serif;color:#111">
+<div style="display:none;max-height:0;overflow:hidden">${h(pre)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f2f4"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;border-radius:14px;overflow:hidden">
+<tr><td style="background:#000;padding:22px 28px"><span style="color:#fff;font-size:18px;letter-spacing:.28em;font-weight:700">EVCHARGEKING</span><br><span style="color:#8f95ff;font-size:11px;letter-spacing:.2em">A BELINUS COMPANY</span></td></tr>
+<tr><td style="padding:28px 28px 8px;font-size:15px;line-height:1.55">${body}</td></tr>
+<tr><td style="padding:8px 28px 28px;font-size:13px;line-height:1.5;color:#555">${fill(MT[l].help, { mail: `<a href="mailto:${REPLY_TO}" style="color:#3a3fd6">${REPLY_TO}</a>` })}</td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px"><tr><td style="padding:16px 28px;font-size:11px;line-height:1.5;color:#777;text-align:center">${h(why)}${extraFoot}<br>${h(MT[l].foot)}</td></tr></table>
+</td></tr></table></body></html>`;
+}
+const btn = (href: string, label: string) => `<p style="margin:24px 0"><a href="${h(href)}" style="display:inline-block;background:#1f24c4;color:#fff;text-decoration:none;padding:13px 24px;border-radius:999px;font-weight:700;letter-spacing:.06em;font-size:13px;text-transform:uppercase">${h(label)}</a></p>`;
+
+function confirmMail(o: any) {
+  const l = mlang(o.lang), T = MT[l], q = o.totals || {}, c = o.customer || {}, pt = q.point;
+  const name = c.first || c.company || "";
+  const lines = (o.items || []).map((x: any) => `<tr><td style="padding:10px 0;border-bottom:1px solid #eee">${h(x.name)}${(x.options || []).length ? `<br><span style="color:#666;font-size:13px">${h(x.options.join(" · "))}</span>` : ""}</td><td style="padding:10px 0;border-bottom:1px solid #eee;text-align:center;white-space:nowrap">${x.qty}×</td><td style="padding:10px 0;border-bottom:1px solid #eee;text-align:right;white-space:nowrap">${eur(x.lineEx, l)}</td></tr>`).join("");
+  const vatLine = !q.eu ? T.vatx : q.reverse ? T.vat0 : fill(T.vat, { r: String(q.rate).replace(".", l === "en" ? "." : ",") });
+  const row = (a: string, b: string, bold = false) => `<tr><td colspan="2" style="padding:4px 0;${bold ? "font-weight:700;font-size:17px;padding-top:10px" : "color:#444"}">${h(a)}</td><td style="padding:4px 0;text-align:right;white-space:nowrap;${bold ? "font-weight:700;font-size:17px;padding-top:10px" : ""}">${b}</td></tr>`;
+  const addr = pt ? `<b>${h(T.deliv_pickup)}</b><br>${h(pt.name)}<br>${h(`${pt.street} ${pt.house_number}`.trim())}<br>${h(pt.postal_code)} ${h(pt.city)}`
+    : `<b>${h(T.deliv_home)}</b><br>${h(`${c.first} ${c.last}`.trim())}<br>${h(c.street)}<br>${h(c.zip)} ${h(c.city)} · ${h(o.country)}`;
+  const inv = `<b>${h(T.invoice_to)}</b><br>${c.company ? h(c.company) + "<br>" : ""}${h(`${c.first} ${c.last}`.trim())}${q.vat ? "<br>" + h(q.vat) : ""}<br>${h(o.email)}`;
+  const biz = q.buyer === "company";
+  const termsUrl = `${SITE}/${o.lang}/${biz ? "terms-business" : "terms"}/`;
+  const date = new Date(o.paid_at || o.created_at || Date.now()).toLocaleDateString(l === "en" ? "en-GB" : l === "fr" ? "fr-BE" : "nl-BE", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Brussels" });
+  const body = `<h1 style="font-size:22px;font-weight:400;margin:0 0 14px">${h(fill(T.c_hi, { name }))}</h1><p style="margin:0 0 10px">${h(T.c_p1)}</p><p style="margin:0 0 20px">${h(T.c_p2)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:#444;margin-bottom:14px"><tr><td valign="top" style="padding:0 10px 8px 0">${h(T.order)}<br><b style="color:#111;font-size:15px">${h(o.number)}</b></td><td valign="top" style="padding:0 10px 8px 0">${h(T.date)}<br><b style="color:#111;font-size:15px">${h(date)}</b></td><td valign="top" style="padding:0 0 8px">${h(T.paid)}<br><b style="color:#111;font-size:15px">${h(PAYNAME[o.pay_method] || o.pay_method || "Mollie")}</b></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">${lines}
+${row(T.sub, eur(q.sub, l))}${row(T.ship, q.free ? h(T.free) : eur(q.ship, l))}${row(vatLine, eur(q.vatAmount, l))}${row(T.total, eur(Number(o.amount), l), true)}</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin-top:22px"><tr><td valign="top" style="padding-right:12px;width:50%">${addr}</td><td valign="top" style="width:50%">${inv}</td></tr></table>
+${btn(`${SITE}/${o.lang}/order-confirmed/?o=${o.token}`, T.status)}
+<p style="font-size:13px;color:#555;margin:0">${biz ? "" : h(T.withdraw) + " "}<a href="${h(termsUrl)}" style="color:#3a3fd6">${h(biz ? T.terms_b : T.terms)}</a></p>`;
+  const text = [fill(T.c_hi, { name }), "", T.c_p1, T.c_p2, "", `${T.order}: ${o.number} · ${T.date}: ${date}`, "",
+    ...(o.items || []).map((x: any) => `${x.qty}× ${x.name}${(x.options || []).length ? " (" + x.options.join(", ") + ")" : ""}  ${eur(x.lineEx, l)}`), "",
+    `${T.sub}: ${eur(q.sub, l)}`, `${T.ship}: ${q.free ? T.free : eur(q.ship, l)}`, `${vatLine}: ${eur(q.vatAmount, l)}`, `${T.total}: ${eur(Number(o.amount), l)}`, "",
+    `${T.status}: ${SITE}/${o.lang}/order-confirmed/?o=${o.token}`, `${biz ? T.terms_b : T.terms}: ${termsUrl}`, "", fill(T.help, { mail: REPLY_TO }), "", T.foot].join("\n");
+  return { to: o.email, subject: fill(T.c_subj, { n: o.number }), html: layout(l, T.c_pre, body, T.why_c), text, tag: "order-confirmation" };
+}
+function reminderMail(o: any) {
+  const l = mlang(o.lang), T = MT[l], c = o.customer || {};
+  const resume = `${SITE}/${o.lang}/checkout/?resume=${o.token}`, unsub = `${FN_URL}/unsubscribe?o=${o.token}`;
+  const lines = (o.items || []).map((x: any) => `<li style="margin:4px 0">${x.qty}× ${h(x.name)}${(x.options || []).length ? ` <span style="color:#666">(${h(x.options.join(" · "))})</span>` : ""}</li>`).join("");
+  const body = `<h1 style="font-size:22px;font-weight:400;margin:0 0 14px">${h(fill(T.c_hi, { name: c.first || "" }))}</h1><p style="margin:0 0 12px">${h(T.r_p1)}</p><ul style="padding-left:18px;margin:0 0 6px">${lines}</ul>${btn(resume, T.r_btn)}<p style="font-size:13px;color:#555;margin:0">${h(T.r_p2)}</p>`;
+  const text = [fill(T.c_hi, { name: c.first || "" }), "", T.r_p1, "", ...(o.items || []).map((x: any) => `${x.qty}× ${x.name}`), "", `${T.r_btn}: ${resume}`, "", T.r_p2, `${T.unsub}: ${unsub}`, "", T.foot].join("\n");
+  return { to: o.email, subject: T.r_subj, html: layout(l, T.r_pre, body, T.why_r, ` <a href="${h(unsub)}" style="color:#777">${h(T.unsub)}</a>.`), text, tag: "checkout-reminder" };
+}
+async function sendConfirm(o: any) {
+  if (!o.email) return;
+  try { const m = confirmMail(o); const r = await sendMail({ ...m, bcc: MG.bcc || undefined }); await addEvent(o.id, r.sent ? { mail: "confirmation", mail_id: r.id } : { mail: "confirmation", skipped: r.reason }); }
+  catch (e) { await addEvent(o.id, { mail_error: String((e as Error).message).slice(0, 300) }); }
+}
+// the unfinished order back as basket lines (catalogue option indexes), for the reminder link
+async function resumeOf(token: string) {
+  const { data: o } = await db.from("evck_orders").select("status,items,country,buyer,anonymised_at").eq("token", token).maybeSingle();
+  if (!o || o.status === "paid" || o.anonymised_at) throw new Bad("not_found");
+  const C = await cat();
+  const items = (o.items || []).filter((x: any) => C.products[x.pid]).map((x: any) => ({ pid: Number(x.pid), qty: x.qty,
+    sel: C.products[x.pid].a.map((vals, i) => Math.max(0, vals.findIndex((v) => norm(v.l) === norm(x.options?.[i])))) }));
+  return { items, country: o.country, buyer: o.buyer };
+}
+
 // Reminder for an unfinished checkout: only with the opt-in ticked at checkout, once, 3 hours to 7 days after the attempt,
 // never when the same e-mail has paid since. Unfinished orders older than 30 days lose their personal data (privacy statement).
-const CRON_KEY = Deno.env.get("EVCK_CRON_KEY") || "", MAILGUN = Deno.env.get("MAILGUN_API_KEY") || "";
+const CRON_KEY = Deno.env.get("EVCK_CRON_KEY") || "";
 async function reminderRun() {
   const now = Date.now(), h = 3600e3;
   const { data: rows } = await db.from("evck_orders").select("id,number,token,email,lang,created_at,status,items,customer").eq("reminder_optin", true).is("reminder_sent_at", null).is("reminder_unsub_at", null)
@@ -342,10 +481,13 @@ async function reminderRun() {
     if (!count) due.push(o);
   }
   let sent = 0;
-  if (MAILGUN) { /* sending is switched on together with the Mailgun templates (noreply@evchargeking.com) */ }
+  if (MAIL_ON) for (const o of due) {
+    try { const r = await sendMail(reminderMail(o)); if (r.sent) { sent++; await db.from("evck_orders").update({ reminder_sent_at: new Date().toISOString() }).eq("id", o.id); await addEvent(o.id, { mail: "reminder", mail_id: r.id }); } }
+    catch (e) { await addEvent(o.id, { mail_error: String((e as Error).message).slice(0, 300) }); }
+  }
   const cut = new Date(now - 30 * 24 * h).toISOString();
   const { data: old } = await db.from("evck_orders").update({ customer: {}, email: "", anonymised_at: new Date().toISOString() }).neq("status", "paid").lt("created_at", cut).is("anonymised_at", null).select("id");
-  return { due: due.map((o) => o.number), sent, mail: MAILGUN ? "mailgun" : "not_configured", anonymised: (old || []).length };
+  return { due: due.map((o) => o.number), sent, mail: MAIL_ON ? "mailgun" : "not_configured", anonymised: (old || []).length };
 }
 async function unsubscribe(token: string) {
   await db.from("evck_orders").update({ reminder_unsub_at: new Date().toISOString() }).eq("token", token).is("reminder_unsub_at", null);
@@ -355,7 +497,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
   const url = new URL(req.url), path = url.pathname.replace(/^.*\/evck-shop/, "") || "/";
   try {
-    if (req.method === "GET" && path === "/") return json(req, { ok: true, service: "evck-shop", payments: MOLLIE ? (MOLLIE.startsWith("test_") ? "mollie-test" : ALLOW_LIVE ? "mollie-live" : "mollie-live-refused") : "simulator", products: Object.keys((await cat()).products).length });
+    if (req.method === "GET" && path === "/") return json(req, { ok: true, service: "evck-shop", mail: MAIL_ON ? "mailgun" : "off", payments: MOLLIE ? (MOLLIE.startsWith("test_") ? "mollie-test" : ALLOW_LIVE ? (LIVE_TEST ? "mollie-live-test" : "mollie-live") : "mollie-live-refused") : "simulator", products: Object.keys((await cat()).products).length });
     if (req.method === "GET" && path === "/unsubscribe") {
       await unsubscribe(str(url.searchParams.get("o"), 60));
       return new Response("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>EVChargeking</title><body style='font-family:Arial,sans-serif;background:#000;color:#fff;display:grid;place-items:center;min-height:90vh;text-align:center'><div><p style='letter-spacing:.2em;color:#8f95ff'>EVCHARGEKING</p><h1 style='font-weight:400'>Afgemeld &middot; D\u00e9sinscrit &middot; Unsubscribed</h1><p>Je krijgt geen herinnering meer. &middot; Vous ne recevrez plus de rappel. &middot; You will not get any more reminders.</p></div>", { headers: { "content-type": "text/html; charset=utf-8" } });
@@ -363,6 +505,18 @@ Deno.serve(async (req) => {
     if (req.method === "POST" && path === "/reminders/run") {
       if (!CRON_KEY || req.headers.get("x-cron-key") !== CRON_KEY) return json(req, { error: "not_found" }, 404);
       return json(req, await reminderRun());
+    }
+    if (req.method === "GET" && path === "/resume") return json(req, await resumeOf(str(url.searchParams.get("o"), 60)));
+    // e-mail previews and test sends, for the team only (header x-cron-key): {token, kind:"confirmation"|"reminder", to?}
+    if (req.method === "POST" && (path === "/mail-preview" || path === "/mail-test")) {
+      if (!CRON_KEY || req.headers.get("x-cron-key") !== CRON_KEY) return json(req, { error: "not_found" }, 404);
+      const b = await req.json().catch(() => ({}));
+      const { data: o } = await db.from("evck_orders").select("*").eq("token", str(b.token, 60)).maybeSingle();
+      if (!o) throw new Bad("not_found");
+      const m = b.kind === "reminder" ? reminderMail(o) : confirmMail(o);
+      if (path === "/mail-preview") return new Response(m.html, { headers: { ...cors(req), "content-type": "text/html; charset=utf-8" } });
+      const to = str(b.to, 160); if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(to)) throw new Bad("email");
+      return json(req, await sendMail({ ...m, to, subject: "[TEST] " + m.subject }));
     }
     if (req.method === "GET" && path === "/status") return json(req, await statusOf(str(url.searchParams.get("o"), 60)));
     if (req.method === "POST" && path === "/mollie-webhook") {

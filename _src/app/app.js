@@ -685,3 +685,11 @@ new MutationObserver(fixLinks).observe(document.body,{childList:true,subtree:tru
 (function(){const h=location.hash.slice(1), {l}=parsePath(); if(h&&!h.includes("=")){history.replaceState({},"",pathOf(h));} else if(!l){history.replaceState({},"",pathOf(route()));}})();
 applyTags();
 go();
+// link in the reminder e-mail: ?resume=TOKEN puts the unfinished order back in the basket and opens the checkout
+(function(){const tok=new URLSearchParams(location.search).get("resume"); if(!tok)return;
+  fetch(SHOP_API+"/resume?o="+encodeURIComponent(tok),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{
+    if(!j||!Array.isArray(j.items)||!j.items.length)return;
+    S.cart=j.items.filter(i=>PID[i.pid]).map(i=>({key:i.pid+":"+(i.sel||[]).join("-"),pid:i.pid,sel:i.sel||[],qty:i.qty||1}));
+    if(j.country&&SHIP[j.country])S.country=j.country; if(j.buyer)S.buyer=j.buyer==="company"?"company":"private";
+    save(); renderCart(); history.replaceState({},"",pathOf("checkout")); go();
+  }).catch(()=>{});})();
