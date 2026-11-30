@@ -89,8 +89,8 @@ jobs:
           import glob, re as _re
           H = "*://*evchargeking.com"
           rules = [("evck-go: Odoo portal", "https://evck.odoo.com{{path}}", "302",
-                    [H + p for p in ["/web", "/web/*", "/my", "/my/*", "/odoo", "/odoo/*", "/report/*", "/mail/*", "/payment/*", "/portal/*", "/sign/*", "/website/*",
-                                     "/shop/cart*", "/shop/checkout*", "/shop/payment*", "/shop/confirmation*", "/shop/address*", "/*/my", "/*/my/*", "/*/web/login*", "/helpdesk", "/helpdesk/*", "/*/helpdesk", "/*/helpdesk/*"]])]
+                    [H + p for p in ["/web*", "/my*", "/odoo*", "/helpdesk*", "/report/*", "/mail/*", "/payment/*", "/portal/*", "/sign/*",
+                                     "/shop/cart*", "/shop/checkout*", "/shop/payment*", "/shop/confirmation*", "/shop/address*", "/*/my*", "/*/web/login*", "/*/helpdesk*"]])]
           for d in sorted(glob.glob("nl/p/*-*")):
               slug = d.split("/")[-1]; pid = slug.rsplit("-", 1)[1]
               rules.append((f"evck-go: product {pid}", f"https://www.evchargeking.com/nl/p/{slug}/", "301", [H + f"/shop/*-{pid}", H + f"/shop/*-{pid}?*", H + f"/*/shop/*-{pid}", H + f"/*/shop/*-{pid}?*"]))
