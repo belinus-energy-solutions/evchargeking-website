@@ -84,13 +84,13 @@ jobs:
                   api("POST", f"/pullzone/{pz['Id']}/addHostname", {"Hostname": host}); out.setdefault("hostnames", []).append(host)
           print(json.dumps(out, indent=1))
           # Redirects for the addresses of the old Odoo website (only for requests to evchargeking.com, so the preview is unaffected):
-          #  - Odoo customer portal, sign-in, documents and payment links -> evck.odoo.com (links in e-mails Odoo already sent keep working)
+          #  - Odoo customer portal, helpdesk ticket form, sign-in, documents and payment links -> evck.odoo.com (links in e-mails Odoo already sent keep working)
           #  - old product pages /shop/<name>-<id> (any language prefix) -> the new product page; /shop -> the new shop
           import glob, re as _re
           H = "*://*evchargeking.com"
           rules = [("evck-go: Odoo portal", "https://evck.odoo.com{{path}}", "302",
                     [H + p for p in ["/web", "/web/*", "/my", "/my/*", "/odoo", "/odoo/*", "/report/*", "/mail/*", "/payment/*", "/portal/*", "/sign/*", "/website/*",
-                                     "/shop/cart*", "/shop/checkout*", "/shop/payment*", "/shop/confirmation*", "/shop/address*", "/*/my", "/*/my/*", "/*/web/login*"]])]
+                                     "/shop/cart*", "/shop/checkout*", "/shop/payment*", "/shop/confirmation*", "/shop/address*", "/*/my", "/*/my/*", "/*/web/login*", "/helpdesk", "/helpdesk/*", "/*/helpdesk", "/*/helpdesk/*"]])]
           for d in sorted(glob.glob("nl/p/*-*")):
               slug = d.split("/")[-1]; pid = slug.rsplit("-", 1)[1]
               rules.append((f"evck-go: product {pid}", f"https://www.evchargeking.com/nl/p/{slug}/", "301", [H + f"/shop/*-{pid}", H + f"/shop/*-{pid}?*", H + f"/*/shop/*-{pid}", H + f"/*/shop/*-{pid}?*"]))
