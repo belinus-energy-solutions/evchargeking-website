@@ -260,11 +260,15 @@ const OMETHOD: Record<string, string> = { creditcard: "card", bancontact: "banco
 // then books the payment on the provider's journal (Mollie journal) and shows the order as paid, exactly like the old webshop.
 // skipPost = true (live test): the transaction is shown on the quotation, but Odoo books nothing and confirms nothing.
 async function odooPaidTx(o: any, so: number, partner: number, P: any, skipPost: boolean) {
-  const [prov] = await odoo("payment.provider", "search_read", [[["code", "=", "mollie"], ["company_id", "=", 1]]], { fields: ["id", "state", "payment_method_ids"], limit: 1 });
+  // Odoo lets only "Administration: Settings" users read payment.provider; the provider id is also on every earlier Mollie transaction
+  let prov: any = null;
+  try { [prov] = await odoo("payment.provider", "search_read", [[["code", "=", "mollie"], ["company_id", "=", 1]]], { fields: ["id", "state", "payment_method_ids"], limit: 1 }); }
+  catch { const [t] = await odoo("payment.transaction", "search_read", [[["provider_code", "=", "mollie"], ["company_id", "=", 1]]], { fields: ["provider_id"], order: "id desc", limit: 1 }); if (t?.provider_id) prov = { id: t.provider_id[0], payment_method_ids: [] }; }
   if (!prov) throw new Error("odoo: no Mollie payment provider");
   const code = OMETHOD[String(P.payment.method || "")] || "card";
   let [pm] = await odoo("payment.method", "search_read", [[["code", "=", code]]], { fields: ["id"], limit: 1, context: { active_test: false } });
   if (!pm && prov.payment_method_ids?.length) pm = { id: prov.payment_method_ids[0] };
+  if (!pm) [pm] = await odoo("payment.method", "search_read", [[["code", "=", "card"]]], { fields: ["id"], limit: 1, context: { active_test: false } });
   if (!pm) throw new Error("odoo: no payment method " + code);
   const [eur] = await odoo("res.currency", "search_read", [[["name", "=", "EUR"]]], { fields: ["id"], limit: 1 });
   const exists = await odoo("payment.transaction", "search_read", [[["provider_reference", "=", P.payment.mollie_id], ["provider_id", "=", prov.id]]], { fields: ["id"], limit: 1 });
@@ -274,6 +278,17 @@ async function odooPaidTx(o: any, so: number, partner: number, P: any, skipPost:
     amount: P.payment.amount, currency_id: eur.id, partner_id: partner, operation: "online_redirect",
     sale_order_ids: [[6, 0, [so]]], state: "done", is_post_processed: skipPost,
   }]);
+}
+
+// book the Mollie payment on an order that is already in Odoo (when the first attempt failed); never twice
+async function odooPayRetry(o: any) {
+  if (o.test || !o.mollie_id || !o.odoo_id) throw new Bad("not_applicable");
+  const [so] = await odoo("sale.order", "read", [[o.odoo_id]], { fields: ["partner_id", "state", "amount_total"] });
+  if (!so || so.state === "cancel") throw new Bad("order_cancelled");
+  const P = { payment: { provider: o.provider, mollie_id: o.mollie_id, method: o.pay_method || null, amount: Number(o.amount) } };
+  const tx = await odooPaidTx(o, o.odoo_id, so.partner_id[0], P, so.state !== "sale" && so.state !== "done");
+  await addEvent(o.id, { odoo_tx: tx, odoo_tx_retry: true });
+  return { odoo_tx: tx };
 }
 
 async function createOrder(req: Request, b: any) {
@@ -535,10 +550,36 @@ async function sendConfirm(o: any) {
   await mailOnce(o, "confirmation", async () => {
     const l = mlang(o.lang), T = MT[l], c = o.customer || {}, so = o.odoo_name || "";
     const { att, note } = await withDoc(o, "orderbevestiging", orderDoc(o, so));
-    const tl = termsLink(o, l), view = `${SITE}/${o.lang}/order-confirmed/?o=${o.token}`, name = c.first || c.company || "";
-    const body = hello(l, name) + p(h(T.c_p1)) + p(h(T.c_p2)) + facts([[T.order, h(o.number)], [T.total, eur(Number(o.amount), l)]]) + btn(view, T.view) + tl.html;
-    return { to: o.email, subject: fill(T.c_subj, { n: o.number }), html: layout(l, T.c_pre, body, T.why), text: mailText(l, name, [T.c_p1, T.c_p2, "", `${T.order}: ${o.number} · ${T.total}: ${eur(Number(o.amount), l)}`, `${T.view}: ${view}`, `${tl.biz ? T.terms_b : T.terms}: ${tl.u}`]), tag: "order-confirmation", att, note };
+    return { ...confirmMail(o), att, note };
   });
+}
+// ---- the e-mails themselves (also used for the previews in the admin portal)
+const nameOf = (o: any) => (o.customer || {}).first || (o.customer || {}).company || "";
+function confirmMail(o: any) {
+  const l = mlang(o.lang), T = MT[l], name = nameOf(o);
+  const tl = termsLink(o, l), view = `${SITE}/${o.lang}/order-confirmed/?o=${o.token}`;
+  const body = hello(l, name) + p(h(T.c_p1)) + p(h(T.c_p2)) + facts([[T.order, h(o.number)], [T.total, eur(Number(o.amount), l)]]) + btn(view, T.view) + tl.html;
+  return { to: o.email, subject: fill(T.c_subj, { n: o.number }), html: layout(l, T.c_pre, body, T.why), text: mailText(l, name, [T.c_p1, T.c_p2, "", `${T.order}: ${o.number} · ${T.total}: ${eur(Number(o.amount), l)}`, `${T.view}: ${view}`, `${tl.biz ? T.terms_b : T.terms}: ${tl.u}`]), tag: "order-confirmation" };
+}
+function shippedMail(o: any, soName: string, pk: any) {
+  const l = mlang(o.lang), T = MT[l], name = nameOf(o), track = pk.carrier_tracking_url || "", pick = o.totals?.deliv === "pickup";
+  const body = hello(l, name) + p(h(fill(T.s_p1, { o: soName }))) + (pick ? p(h(T.s_pick)) : "") + (pk.carrier_tracking_ref ? facts([[T.order, h(soName)], ["DPD", h(pk.carrier_tracking_ref)]]) : "") + (track ? btn(track, T.s_track) : "");
+  return { to: o.email, subject: fill(T.s_subj, { o: soName }), html: layout(l, T.s_pre, body, T.why), text: mailText(l, name, [fill(T.s_p1, { o: soName }), ...(pick ? [T.s_pick] : []), ...(pk.carrier_tracking_ref ? [fill(T.s_code, { c: pk.carrier_tracking_ref })] : []), ...(track ? [`${T.s_track}: ${track}`] : [])]), tag: "shipped" };
+}
+function invoiceMail(o: any, soName: string, m: any, paid: boolean) {
+  const l = mlang(o.lang), T = MT[l], name = nameOf(o), tl = termsLink(o, l);
+  const body = hello(l, name) + p(h(fill(T.i_p1, { n: m.name, o: soName }))) + p(h(paid ? T.i_paid : fill(T.i_open, { d: dmy(m.invoice_date_due) }))) + facts([[T.order, h(soName)], [T.total, eur(m.amount_total, l)]]) + tl.html;
+  return { to: o.email, subject: fill(T.i_subj, { n: m.name }), html: layout(l, T.i_pre, body, T.why), text: mailText(l, name, [fill(T.i_p1, { n: m.name, o: soName }), paid ? T.i_paid : fill(T.i_open, { d: dmy(m.invoice_date_due) })]), tag: "invoice" };
+}
+function paymentMail(o: any, m: any) {
+  const l = mlang(o.lang), T = MT[l], name = nameOf(o);
+  const body = hello(l, name) + p(h(fill(T.p_p1, { a: eur(m.amount_total, l) })));
+  return { to: o.email, subject: fill(T.p_subj, { n: m.name }), html: layout(l, T.p_pre, body, T.why), text: mailText(l, name, [fill(T.p_p1, { a: eur(m.amount_total, l) })]), tag: "payment" };
+}
+function refundMail(o: any, soName: string, m: any) {
+  const l = mlang(o.lang), T = MT[l], name = nameOf(o);
+  const body = hello(l, name) + p(h(fill(T.r_p1, { n: m.name }))) + p(h(fill(T.r_p2, { a: eur(m.amount_total, l) }))) + facts([[T.order, h(soName)], [T.total, eur(m.amount_total, l)]]);
+  return { to: o.email, subject: fill(T.r_subj, { n: m.name, o: soName }), html: layout(l, T.r_pre, body, T.why), text: mailText(l, name, [fill(T.r_p1, { n: m.name }), fill(T.r_p2, { a: eur(m.amount_total, l) })]), tag: "refund" };
 }
 function reminderMail(o: any) {
   const l = mlang(o.lang), T = MT[l], c = o.customer || {};
@@ -547,6 +588,57 @@ function reminderMail(o: any) {
   const body = hello(l, c.first || "") + p(h(T.a_p1)) + `<ul style="padding-left:18px;margin:0 0 6px">${lines}</ul>` + btn(resume, T.a_btn) + `<p style="font-size:13px;color:#5a6370;margin:0">${h(T.a_p2)}</p>`;
   return { to: o.email, subject: T.a_subj, html: layout(l, T.a_pre, body, T.why_a, ` <a href="${h(unsub)}" style="color:#5a6370">${h(T.unsub)}</a>.`),
     text: mailText(l, c.first || "", [T.a_p1, "", ...(o.items || []).map((x: any) => `${x.qty}× ${x.name}`), "", `${T.a_btn}: ${resume}`, "", T.a_p2, `${T.unsub}: ${unsub}`]), tag: "checkout-reminder" };
+}
+
+// ---- samples for the admin portal (made-up customer; nothing is sent, nothing is read from Odoo)
+function sampleOrder(lang: string, buyer = "private") {
+  const lt = mlang(lang), co = { BE: "BE" };
+  const lines = [{ pid: 98, name: "Type 2 laadkabel, driefasig 32A – 22kW", options: ["5 m"], qty: 1, unitEx: 176.21, lineEx: 176.21 }, { pid: 101, name: "Draagtas", options: [], qty: 1, unitEx: 8.22, lineEx: 8.22 }];
+  const sub = 184.43, ship = 8.80, vat = Math.round((sub + ship) * 21) / 100;
+  return { id: "sample", number: "EVT261130-1234", token: "voorbeeld", lang, country: co.BE, email: "jan.peeters@voorbeeld.be", amount: Math.round((sub + ship + vat) * 100) / 100, pay_method: "bancontact",
+    mollie_id: "tr_voorbeeld", odoo_name: "S02401", paid_at: new Date().toISOString(), created_at: new Date().toISOString(), items: lines,
+    customer: { first: "Jan", last: "Peeters", company: buyer === "company" ? "Peeters Elektro BV" : "", street: "Kerkstraat 12", zip: "2000", city: "Antwerpen", phone: "0470 00 00 00" },
+    totals: { buyer, vat: buyer === "company" ? "BE0123456789" : "", deliv: "home", sub, ship, rate: 21, vatAmount: vat, reverse: false, point: null } };
+}
+function sampleMove(o: any, kind: "factuur" | "creditnota") {
+  return { name: kind === "factuur" ? "F2026/00412" : "CN2026/00031", amount_total: o.amount, amount_untaxed: o.totals.sub + o.totals.ship, amount_tax: o.totals.vatAmount, amount_residual: 0, payment_state: "paid",
+    invoice_date: new Date().toISOString().slice(0, 10), invoice_date_due: new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10), invoice_origin: o.odoo_name, payment_reference: "+++412/0260/00425+++", reversed_entry_id: kind === "creditnota" ? [1, "F2026/00412"] : false, ref: "" };
+}
+function sampleMail(kind: string, lang: string) {
+  const o = sampleOrder(lang);
+  if (kind === "confirmation") return confirmMail(o);
+  if (kind === "shipped") return shippedMail(o, o.odoo_name, { carrier_tracking_ref: "05222012345678", carrier_tracking_url: "https://tracking.dpd.de/status/nl_BE/parcel/05222012345678" });
+  if (kind === "invoice") return invoiceMail(o, o.odoo_name, sampleMove(o, "factuur"), true);
+  if (kind === "payment") return paymentMail(o, sampleMove(o, "factuur"));
+  if (kind === "refund") return refundMail(o, o.odoo_name, sampleMove(o, "creditnota"));
+  if (kind === "reminder") return reminderMail(o);
+  throw new Bad("kind");
+}
+function sampleDoc(kind: string, lang: string) {
+  const o = sampleOrder(lang), l = mlang(lang), D = DL[l], c = custBlock(o, l), d = delivBlock(o, l);
+  const rows = [...o.items.map((x: any) => ({ name: x.name, sub: x.options.join(" · ") || null, qty: String(x.qty), unit: num(x.unitEx, l), vat: "21%", net: num(x.lineEx, l) })),
+    { name: `${D.ship} DPD Shipping`, sub: D.home, qty: "1", unit: num(o.totals.ship, l), vat: "21%", net: num(o.totals.ship, l) }];
+  const base = o.totals.sub + o.totals.ship, today = dmy(new Date().toISOString());
+  if (kind === "orderbevestiging") return orderDoc(o, o.odoo_name);
+  if (kind === "leveringsbon") return { lang: l, buyer: "private", number: "WH/OUT/01234", ship_date: today, order: o.odoo_name, carrier: "DPD Shipping", tracking: "05222012345678", customer: c, delivery: d,
+    lines: [{ name: o.items[0].name, sub: "5 m", serial: "EVCK-2611-0042", ordered: "1", delivered: "1" }, { name: "Draagtas", sub: null, serial: null, ordered: "1", delivered: "1" }], parcels: [D.parcel], remarks: [] };
+  if (kind === "factuur") return { lang: l, buyer: "private", number: "F2026/00412", status: "paid", invoice_date: today, delivery_date: today, order: o.odoo_name, due_date: today, customer: c, delivery: d, lines: rows,
+    vat_lines: [[fill(D.base, { r: "21" }), eur(base, l)], [fill(D.vat, { r: "21" }), eur(o.totals.vatAmount, l)]], total: eur(o.amount, l), amount_due: eur(0, l), reverse_charge: false, message: fill(D.inv_total, { a: eur(o.amount, l) }),
+    payment: { date: today, method: `Bancontact ${D.via}`, reference: "tr_voorbeeld", ogm: "", iban: "BE27 7310 1235 7973", bic: "KREDBEBB", url: null, qr_svg: null } };
+  if (kind === "creditnota") return { lang: l, buyer: "private", number: "CN2026/00031", date: today, invoice_ref: "F2026/00412", order: o.odoo_name, reason: D.reason, customer: c,
+    lines: rows.map((r) => ({ ...r, net: "– " + r.net })), net: eur(-base, l), vat_lines: [[fill(D.vat, { r: "21" }), eur(-o.totals.vatAmount, l)]], total: eur(o.amount, l),
+    message: fill(D.cn_msg, { i: "F2026/00412", a: eur(o.amount, l) }), refund_lines: [D.refund_to, `Bancontact ${D.via}`, D.refund_when] };
+  if (kind === "betalingsbevestiging") return { lang: l, buyer: "private", number: "F2026/00412", date: today, customer_ref: null, order: o.odoo_name, customer: c, amount: eur(o.amount, l), received_at: today, method: D.via,
+    allocations: [{ name: "F2026/00412", sub: o.odoo_name, date: today, amount: num(o.amount, l), paid: num(o.amount, l), open: num(0, l) }], refs: [`${o.odoo_name} · ${o.number}`, "F2026/00412"] };
+  throw new Bad("kind");
+}
+async function samplePdf(kind: string, lang: string) {
+  if (!PDF.key) throw new Error("pdf: EVCK_PDF_KEY not set");
+  if (!DOCFILE[kind]) throw new Bad("kind");
+  const r = await fetch(`${PDF.url}/api/render`, { method: "POST", signal: AbortSignal.timeout(60000), headers: { "x-api-key": PDF.key, "content-type": "application/json" },
+    body: JSON.stringify({ template: "EVChargeking/document", data: { ...sampleDoc(kind, lang), kind }, save_to: `Documents/evchargeking/Voorbeelden/${DOCFILE[kind]}-${mlang(lang)}.pdf` }) });
+  if (!r.ok) throw new Error(`pdf ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return new Uint8Array(await r.arrayBuffer());
 }
 
 // ---- Odoo follow-up: invoices, deliveries, credit notes, late payments (webshop orders only) ----
@@ -594,10 +686,7 @@ async function docsSyncOrder(o: any) {
     if (pk.picking_type_code !== "outgoing" || pk.state !== "done") continue;
     if (await mailOnce(o, "shipped:" + pk.id, async () => {
       const { att, note } = await withDoc(o, "leveringsbon", await pickingDoc(o, pk));
-      const track = pk.carrier_tracking_url || "";                                     // set by the Sendcloud module
-      const pick = o.totals?.deliv === "pickup";
-      const body = hello(l, name) + p(h(fill(T.s_p1, { o: so.name }))) + (pick ? p(h(T.s_pick)) : "") + (pk.carrier_tracking_ref ? facts([[T.order, h(so.name)], ["DPD", h(pk.carrier_tracking_ref)]]) : "") + (track ? btn(track, T.s_track) : "");
-      return { to: o.email, subject: fill(T.s_subj, { o: so.name }), html: layout(l, T.s_pre, body, T.why), text: mailText(l, name, [fill(T.s_p1, { o: so.name }), ...(pick ? [T.s_pick] : []), ...(pk.carrier_tracking_ref ? [fill(T.s_code, { c: pk.carrier_tracking_ref })] : []), ...(track ? [`${T.s_track}: ${track}`] : [])]), tag: "shipped", att, note };
+      return { ...shippedMail(o, so.name, pk), att, note };                        // tracking link set by the Sendcloud module
     })) done.push("shipped:" + pk.name);
   }
   // invoices and credit notes
@@ -607,9 +696,8 @@ async function docsSyncOrder(o: any) {
     if (m.move_type === "out_invoice" && !beCompany) {
       if (await mailOnce(o, "invoice:" + m.id, async () => {
         const data = await moveDoc(o, m, "factuur"); const { att, note } = await withDoc(o, "factuur", data);
-        const paid = data.status === "paid", tl = termsLink(o, l);
-        const body = hello(l, name) + p(h(fill(T.i_p1, { n: m.name, o: so.name }))) + p(h(paid ? T.i_paid : fill(T.i_open, { d: dmy(m.invoice_date_due) }))) + facts([[T.order, h(so.name)], [T.total, eur(m.amount_total, l)]]) + tl.html;
-        return { to: o.email, subject: fill(T.i_subj, { n: m.name }), html: layout(l, T.i_pre, body, T.why), text: mailText(l, name, [fill(T.i_p1, { n: m.name, o: so.name }), paid ? T.i_paid : fill(T.i_open, { d: dmy(m.invoice_date_due) })]), tag: "invoice", att, note: { ...note, open: !paid } };
+        const paid = data.status === "paid";
+        return { ...invoiceMail(o, so.name, m, paid), att, note: { ...note, open: !paid } };
       })) done.push("invoice:" + m.name);
       // an open invoice that is paid later gets a payment confirmation (webshop orders are paid upfront, so this is rare)
       if (m.payment_state === "paid" && (o.events || []).some((e: any) => e.mail === "invoice:" + m.id && e.mail_id && e.open === true)) {
@@ -617,16 +705,14 @@ async function docsSyncOrder(o: any) {
           const data = { lang: l, buyer: o.totals?.buyer, number: m.name, date: dmy(new Date().toISOString()), customer_ref: null, order: so.name, customer: custBlock(o, l), amount: eur(m.amount_total, l), received_at: dmy(new Date().toISOString()), method: DL[l].via,
             allocations: [{ name: m.name, sub: so.name, date: dmy(m.invoice_date), amount: num(m.amount_total, l), paid: num(m.amount_total, l), open: num(0, l) }], refs: [`${so.name} · ${o.number}`, m.name] };
           const { att, note } = await withDoc(o, "betalingsbevestiging", data);
-          const body = hello(l, name) + p(h(fill(T.p_p1, { a: eur(m.amount_total, l) })));
-          return { to: o.email, subject: fill(T.p_subj, { n: m.name }), html: layout(l, T.p_pre, body, T.why), text: mailText(l, name, [fill(T.p_p1, { a: eur(m.amount_total, l) })]), tag: "payment", att, note };
+          return { ...paymentMail(o, m), att, note };
         })) done.push("payment:" + m.name);
       }
     }
     if (m.move_type === "out_refund") {
       if (await mailOnce(o, "refund:" + m.id, async () => {
         const data = await moveDoc(o, m, "creditnota"); const { att, note } = await withDoc(o, "creditnota", data);
-        const body = hello(l, name) + p(h(fill(T.r_p1, { n: m.name }))) + p(h(fill(T.r_p2, { a: eur(m.amount_total, l) }))) + facts([[T.order, h(so.name)], [T.total, eur(m.amount_total, l)]]);
-        return { to: o.email, subject: fill(T.r_subj, { n: m.name, o: so.name }), html: layout(l, T.r_pre, body, T.why), text: mailText(l, name, [fill(T.r_p1, { n: m.name }), fill(T.r_p2, { a: eur(m.amount_total, l) })]), tag: "refund", att, note };
+        return { ...refundMail(o, so.name, m), att, note };
       })) done.push("refund:" + m.name);
     }
   }
@@ -734,6 +820,14 @@ Deno.serve(async (req) => {
       const b = await req.json().catch(() => ({}));
       return json(req, await mailHealth(b.force === true));
     }
+    // samples for the admin portal: {kind, lang} -> e-mail HTML or PDF (header x-cron-key)
+    if (req.method === "POST" && (path === "/mail-sample" || path === "/pdf-sample")) {
+      if (!(await cronOk(req))) return json(req, { error: "not_found" }, 404);
+      const b = await req.json().catch(() => ({})); const lang = ["nl", "fr", "en"].includes(b.lang) ? b.lang : "nl";
+      if (path === "/pdf-sample") return new Response(await samplePdf(str(b.kind, 30), lang), { headers: { ...cors(req), "content-type": "application/pdf" } });
+      const m = sampleMail(str(b.kind, 30), lang);
+      return json(req, { subject: m.subject, html: m.html, text: m.text, tag: m.tag, from: MG.from, reply_to: REPLY_TO });
+    }
     if (req.method === "POST" && path === "/docs/sync") {
       if (!(await cronOk(req))) return json(req, { error: "not_found" }, 404);
       return json(req, await docsSync());
@@ -772,6 +866,7 @@ Deno.serve(async (req) => {
       if (!o) throw new Bad("not_found");
       if (path === "/odoo-preview") return json(req, await odooPlan(o));
       if (o.status !== "paid") throw new Bad("not_paid");
+      if (o.odoo_id && b.payment === true) return json(req, await odooPayRetry(o));
       return json(req, { odoo_id: await odooOrder(o) });
     }
     if (path === "/simulate") {

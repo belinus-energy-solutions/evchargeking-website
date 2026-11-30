@@ -8,7 +8,7 @@
 <title>Admin · EVChargeking</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
-:root{--bg:#000;--card:#0d0f12;--line:#22272e;--ink:#fff;--mute:#9aa3ad;--blue:#080dd4;--blue2:#6d74ff;--ok:#2fbf71;--warn:#e0a526;--bad:#e85d4d}
+:root{--bg:#000;--card:#0d0f12;--line:#22272e;--ink:#fff;--mute:#9aa3ad;--blue:#080dd4;--blue2:#6d74ff;--ok:#2fbf71;--warn:#e0a526;--bad:#e85d4d;--sb-w:230px;--sb-rail:64px;--ease:cubic-bezier(.2,.7,.2,1)}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Arial Nova","Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}.hide{display:none!important}a{color:var(--blue2)}
 .caps{text-transform:uppercase;letter-spacing:.14em;font-size:.72rem;color:var(--mute)}
@@ -17,25 +17,54 @@ button,input,select{font:inherit;color:inherit}.hide{display:none!important}a{co
 #login img{height:24px;filter:invert(1) brightness(1.6);margin-bottom:16px}
 #login h1{font-weight:300;font-size:1.7rem;margin:0 0 6px}
 input[type=password]{background:#000;border:1px solid #3a424d;border-radius:8px;padding:12px;width:100%}
-input:focus{outline:none;border-color:var(--blue2);box-shadow:0 0 0 4px rgba(109,116,255,.2)}
-.btn{background:var(--blue);border:0;border-radius:999px;color:#fff;padding:11px 22px;font-weight:700;cursor:pointer;justify-self:start}
-.btn.ghost{background:transparent;border:1px solid var(--line)}.err{color:var(--bad);min-height:1.4em;font-size:.9rem}
-header{display:flex;align-items:center;gap:18px;padding:18px 28px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(0,0,0,.92);backdrop-filter:blur(8px);z-index:2}
-header img{height:20px;filter:invert(1) brightness(1.6)}header .sp{flex:1}
-.seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}.seg button{background:none;border:0;padding:7px 14px;cursor:pointer;color:var(--mute)}.seg button.on{background:var(--blue);color:#fff}
-main{padding:26px 28px 60px;max-width:1280px;margin:0 auto}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}.kpi b{display:block;white-space:nowrap;font-size:clamp(1.25rem,2.1vw,1.9rem);font-weight:300;margin-top:4px}.kpi small{color:var(--mute)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}
+input:focus,select:focus{outline:none;border-color:var(--blue2);box-shadow:0 0 0 4px rgba(109,116,255,.2)}
+select{background:#000;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.btn{background:var(--blue);border:0;border-radius:999px;color:#fff;padding:10px 20px;font-weight:700;cursor:pointer;justify-self:start}
+.btn.ghost{background:transparent;border:1px solid var(--line);font-weight:400}.err{color:var(--bad);min-height:1.4em;font-size:.9rem}
+/* sidebar, as in the Van Beirs Consult admin: fixed on the left, folds to an icon rail, a drawer on phones */
+#app{padding-left:var(--sb-w);transition:padding-left .3s var(--ease)}html.rail #app{padding-left:var(--sb-rail)}
+.sb{position:fixed;inset:0 auto 0 0;width:var(--sb-w);background:#07080a;border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:60;transition:width .3s var(--ease),transform .3s var(--ease)}
+.sb-brand{padding:22px 22px 18px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.sb-brand img{height:17px;width:auto;align-self:flex-start;filter:invert(1) brightness(1.6)}.sb-brand .mk{display:none;font-weight:700;letter-spacing:.08em;text-align:center}
+#nav{display:flex;flex-direction:column;gap:1px;padding:14px 10px;flex:1;overflow-y:auto}
+#nav button{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:0;border-left:2px solid transparent;background:none;color:#a8b0ba;cursor:pointer;text-align:left;border-radius:0 8px 8px 0}
+#nav .ic{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#nav .lb{font-size:.74rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#nav button:hover{color:#fff;background:rgba(255,255,255,.04)}#nav button.on{color:#fff;background:rgba(109,116,255,.12);border-left-color:var(--blue2)}
+#nav .dot{margin-left:auto;width:8px;height:8px;border-radius:50%}
+.sb-foot{padding:14px 12px;border-top:1px solid var(--line)}
+.sb-edge{position:absolute;top:70px;right:-13px;width:26px;height:26px;border-radius:50%;background:#07080a;border:1px solid #3a424d;color:var(--mute);cursor:pointer;display:grid;place-items:center;padding:0}
+.sb-edge svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.8;fill:none;transition:transform .3s}
+html.rail .sb{width:var(--sb-rail)}html.rail .sb-edge svg{transform:rotate(180deg)}html.rail #nav .lb,html.rail .sb-brand img,html.rail .sb-brand .caps,html.rail .sb-foot .lbx{display:none}
+html.rail .sb-brand{padding:22px 6px 18px}html.rail .sb-brand .mk{display:block}html.rail #nav button{justify-content:center;padding:11px 0}html.rail #nav .dot{position:absolute;top:8px;right:12px}
+header.top{display:flex;align-items:center;gap:14px;padding:16px 28px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(0,0,0,.92);backdrop-filter:blur(8px);z-index:20}
+header.top h1{font-size:1.15rem;font-weight:700;margin:0}header.top .sp{flex:1}.menu-btn{display:none;background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}.seg button{background:none;border:0;padding:6px 13px;cursor:pointer;color:var(--mute)}.seg button.on{background:var(--blue);color:#fff}
+main{padding:24px 28px 60px;max-width:1320px;margin:0 auto}
+@media(max-width:900px){#app,html.rail #app{padding-left:0}.sb,html.rail .sb{transform:translateX(-100%);width:var(--sb-w)}html.open .sb{transform:none}.sb-edge{display:none}.menu-btn{display:block}
+  header.top{padding:12px 14px;flex-wrap:wrap}main{padding:16px 12px}html.rail #nav .lb{display:inline}html.rail #nav button{justify-content:flex-start;padding:11px 14px}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 17px}.kpi b{display:block;white-space:nowrap;font-size:clamp(1.25rem,2.1vw,1.85rem);font-weight:300;margin-top:4px}.kpi small{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:17px 19px;margin-bottom:14px;min-width:0}
 .card h2{font-size:1rem;font-weight:700;margin:0 0 12px;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}.card h2 .lg{font-weight:400;font-size:.82rem;color:var(--mute);display:flex;gap:12px}
-.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:860px){.grid2{grid-template-columns:1fr}header{padding:14px 16px}main{padding:18px 14px}}
+.sq{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:980px){.grid2{grid-template-columns:1fr}}
 svg text{fill:var(--mute);font-size:10px}
-.tip{position:fixed;pointer-events:none;background:#14171c;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.82rem;z-index:5;white-space:nowrap}
-table{width:100%;border-collapse:collapse;font-size:.88rem}th{text-align:left;font-weight:400;color:var(--mute);border-bottom:1px solid var(--line);padding:6px 8px}td{border-bottom:1px solid #161a20;padding:7px 8px}td.r,th.r{text-align:right}
-.bar{height:6px;background:var(--blue);border-radius:3px;min-width:2px}
-.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.76rem;border:1px solid var(--line)}.pill.ok{color:var(--ok);border-color:#1f5e3c}.pill.warn{color:var(--warn);border-color:#5e4a1f}.pill.bad{color:var(--bad);border-color:#5e2a24}
+.tip{position:fixed;pointer-events:none;background:#14171c;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.82rem;z-index:90;white-space:nowrap}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.87rem}th{text-align:left;font-weight:400;color:var(--mute);border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}td{border-bottom:1px solid #161a20;padding:7px 8px;vertical-align:top}td.r,th.r{text-align:right;white-space:nowrap}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem}.sub{color:var(--mute);font-size:.8rem}
+.bar{height:6px;background:var(--blue);border-radius:3px;min-width:2px;margin-top:7px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.75rem;border:1px solid var(--line);white-space:nowrap}.pill.ok{color:var(--ok);border-color:#1f5e3c}.pill.warn{color:var(--warn);border-color:#5e4a1f}.pill.bad{color:var(--bad);border-color:#5e2a24}.pill.mut{color:var(--mute)}
 .note{color:var(--mute);font-size:.84rem;margin:6px 0 0}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-bottom:14px}
+.chk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:4px}.chk .hd{display:flex;align-items:center;gap:8px;font-weight:700}.chk .st{width:10px;height:10px;border-radius:50%;flex:none}.chk .ms{margin-left:auto;color:var(--mute);font-size:.75rem;font-weight:400}
+.ok>.st,.st.ok,.dot.ok{background:var(--ok)}.st.warn,.dot.warn{background:var(--warn)}.st.bad,.dot.bad{background:var(--bad)}
+.tpl{display:grid;grid-template-columns:300px 1fr;gap:14px}@media(max-width:980px){.tpl{grid-template-columns:1fr}}
+.tlist button{display:block;width:100%;text-align:left;background:none;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;color:var(--ink)}
+.tlist button.on{border-color:var(--blue2);background:rgba(109,116,255,.1)}.tlist button small{display:block;color:var(--mute);font-size:.78rem;margin-top:2px}
+.frame{width:100%;height:820px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.loading{color:var(--mute);padding:20px 0}
 </style>
 </head>
 <body>
@@ -52,63 +81,104 @@ table{width:100%;border-collapse:collapse;font-size:.88rem}th{text-align:left;fo
 </div>
 
 <div id="app" class="hide">
-  <header>
-    <img src="/img/logo.png" alt="EVChargeking"><span class="caps">Admin</span><span class="sp"></span>
+  <aside class="sb" aria-label="Menu">
+    <div class="sb-brand"><img src="/img/logo.png" alt="EVChargeking"><span class="caps">Admin</span><span class="mk">EV</span></div>
+    <button class="sb-edge" id="edge" title="Menu"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <nav id="nav"></nav>
+    <div class="sb-foot"><button class="btn ghost" id="out" title="Afmelden">⎋ <span class="lbx" data-t="out">Afmelden</span></button></div>
+  </aside>
+  <header class="top">
+    <button class="menu-btn" id="menu" aria-label="Menu">☰</button>
+    <h1 id="title">Overzicht</h1><span class="sp"></span>
     <div class="seg" id="range"><button data-d="7">7d</button><button data-d="30" class="on">30d</button><button data-d="90">90d</button><button data-d="365">1j</button></div>
     <div class="seg" id="lang"><button data-l="nl" class="on">NL</button><button data-l="en">EN</button></div>
-    <button class="btn ghost" id="out" data-t="out">Afmelden</button>
   </header>
-  <main>
-    <div class="kpis" id="kpis"></div>
-    <div class="card"><h2><span data-t="c_vis">Bezoekers per dag</span><span class="lg"><span><i class="dot" style="background:#6d74ff"></i><span data-t="visitors">Unieke bezoekers</span></span><span><i class="dot" style="background:#2b2f6b"></i><span data-t="pageviews">Paginaweergaven</span></span></span></h2><div id="chVis"></div><p class="note" id="visNote"></p></div>
-    <div class="card"><h2><span data-t="c_ord">Bestellingen per dag</span><span class="lg"><span><i class="dot" style="background:#080dd4"></i><span data-t="orders">Bestellingen</span></span><span><i class="dot" style="background:#2fbf71"></i><span data-t="rev">Omzet incl. btw</span></span></span></h2><div id="chOrd"></div><p class="note" data-t="ord_note">Bevestigde verkooporders van het webshopteam in Odoo (oude en nieuwe webshop).</p></div>
-    <div class="grid2">
-      <div class="card"><h2 data-t="top_pages">Meest bekeken pagina's</h2><div id="pages"></div></div>
-      <div class="card"><h2 data-t="sources">Herkomst</h2><div id="sources"></div></div>
-    </div>
-    <div class="card"><h2 data-t="latest">Laatste bestellingen</h2><div id="orders"></div></div>
-    <div class="grid2">
-      <div class="card"><h2 data-t="checkout">Nieuwe webshop: afrekenen</h2><div id="funnel"></div></div>
-      <div class="card"><h2 data-t="status">Status</h2><div id="status"></div></div>
-    </div>
-  </main>
+  <main id="main"></main>
 </div>
 <div class="tip hide" id="tip"></div>
 <script>
 const API="https://cbykdhbqfgjzodldavvy.supabase.co/functions/v1/evck-admin";
-const T={nl:{login_h:"Admin",login_p:"Webshopdashboard",pw:"Wachtwoord",in:"Aanmelden",out:"Afmelden",c_vis:"Bezoekers per dag",visitors:"Unieke bezoekers",pageviews:"Paginaweergaven",c_ord:"Bestellingen per dag",orders:"Bestellingen",rev:"Omzet incl. btw",
-  ord_note:"Bevestigde verkooporders van het webshopteam in Odoo (oude en nieuwe webshop).",top_pages:"Meest bekeken pagina's",sources:"Herkomst",latest:"Laatste bestellingen",checkout:"Nieuwe webshop: afrekenen",status:"Status",
+const ICONS={overview:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',visitors:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.6-4.8-4-5.6"/>',orders:'<path d="M5 7h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
+  products:'<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',transactions:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',messages:'<path d="M4 5h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8l-4 3V6a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>',
+  templates:'<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 17h5"/>',system:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'};
+const VIEWS=["overview","visitors","orders","products","transactions","messages","templates","system"];
+const T={nl:{login_h:"Admin",login_p:"Webshopdashboard",pw:"Wachtwoord",in:"Aanmelden",out:"Afmelden",
+  v_overview:"Overzicht",v_visitors:"Bezoekers",v_orders:"Bestellingen",v_products:"Producten",v_transactions:"Transacties",v_messages:"Berichten",v_templates:"Sjablonen",v_system:"Systeem",
+  c_vis:"Bezoekers per dag",visitors:"Unieke bezoekers",pageviews:"Paginaweergaven",c_ord:"Bestellingen per dag",orders:"Bestellingen",rev:"Omzet incl. btw",
+  ord_note:"Bevestigde verkooporders van het webshopteam in Odoo (oude en nieuwe webshop).",top_pages:"Meest bekeken pagina's",sources:"Herkomst",languages:"Talen",campaigns:"Campagnes",latest:"Laatste bestellingen",checkout:"Nieuwe webshop: afrekenen",
   k_vis:"Unieke bezoekers",k_pv:"Paginaweergaven",k_ord:"Bestellingen",k_rev:"Omzet incl. btw",k_conv:"Conversie",k_aov:"Gem. bestelling",per_day:"per dag",of_visitors:"van de bezoekers",excl:"excl. btw",
-  wrong:"Verkeerd wachtwoord.",many:"Te veel pogingen. Probeer het over 15 minuten opnieuw.",nc:"Het wachtwoord is nog niet ingesteld (secret EVCK_ADMIN_PASSWORD in Supabase).",fail:"Er ging iets mis. Probeer opnieuw.",
+  wrong:"Verkeerd wachtwoord.",many:"Te veel pogingen. Probeer het over 15 minuten opnieuw.",nc:"Het wachtwoord is nog niet ingesteld (secret EVCK_ADMIN_PASSWORD in Supabase).",fail:"Er ging iets mis.",
   none:"Nog geen gegevens.",since:"Bezoekers worden geteld sinds",notyet:"De teller staat aan; de eerste bezoeken verschijnen zodra de nieuwe site bezocht wordt.",preview:"paginaweergaven op de previewsite (niet meegeteld)",
-  order:"Order",date:"Datum",cust:"Klant",ref:"Referentie",total:"Totaal",paid:"Betaald",started:"Gestart",paidn:"Betaald",rate:"Afgerond",mail:"Automatische e-mails",pay:"Betalingen",mail_ok:"werken (noreply@evchargeking.com)",mail_wait:"via noreply@belinus.com, wachten op DNS",direct:"(rechtstreeks)",page:"Pagina",views:"Weergaven",visits:"Bezoeken",yes:"ja",no:"nee"},
- en:{login_h:"Admin",login_p:"Webshop dashboard",pw:"Password",in:"Sign in",out:"Sign out",c_vis:"Visitors per day",visitors:"Unique visitors",pageviews:"Page views",c_ord:"Orders per day",orders:"Orders",rev:"Revenue incl. VAT",
-  ord_note:"Confirmed sales orders of the webshop team in Odoo (old and new webshop).",top_pages:"Most viewed pages",sources:"Sources",latest:"Latest orders",checkout:"New webshop: checkout",status:"Status",
+  order:"Order",date:"Datum",cust:"Klant",ref:"Referentie",total:"Totaal",paid:"Betaald",started:"Gestart",paidn:"Betaald",rate:"Afgerond",direct:"(rechtstreeks)",page:"Pagina",views:"Weergaven",yes:"ja",
+  product:"Product",qty:"Aantal",norders:"Orders",rev_ex:"Omzet excl. btw",variants:"Meest gekozen",p_note:"Orderregels van bevestigde webshoporders in Odoo, zonder verzendkosten.",
+  tx_count:"Transacties",tx_paid:"Betaald",tx_ref:"Terugbetaald",status:"Status",method:"Betaalwijze",amount:"Bedrag",refunded:"Terug",source:"Bron",shop_order:"Webshop",odoo:"Odoo",all:"Alle",
+  st_paid:"betaald",st_open:"open",st_pending:"bezig",st_failed:"mislukt",st_canceled:"geannuleerd",st_expired:"verlopen",st_authorized:"goedgekeurd",
+  m_kind:"Bericht",m_to:"Aan",m_via:"Verstuurd via",m_doc:"Bijlage",m_sent:"verstuurd",m_error:"fout",m_skipped:"overgeslagen","m_?":"?",m_none:"Nog geen automatische e-mails in deze periode.",m_health:"Laatste controle noreply@evchargeking.com",
+  k_confirmation:"Orderbevestiging",k_shipped:"Verzonden",k_invoice:"Factuur",k_payment:"Betalingsbevestiging",k_refund:"Creditnota",k_reminder:"Herinnering",
+  t_mails:"E-mails",t_docs:"Pdf-documenten",t_subject:"Onderwerp",t_from:"Van",t_reply:"Antwoord naar",t_when:"Wanneer",t_att:"Bijlage",t_sample:"Voorbeeld met een verzonnen klant. Er wordt niets verstuurd.",t_loading:"Voorbeeld wordt gemaakt…",t_open:"Open pdf",
+  d_orderbevestiging:"Orderbevestiging",d_leveringsbon:"Leveringsbon",d_factuur:"Factuur",d_creditnota:"Creditnota",d_betalingsbevestiging:"Betalingsbevestiging",
+  w_confirmation:"Meteen na de betaling",w_shipped:"Als de levering in Odoo gevalideerd is (met DPD-tracking)",w_invoice:"Als de factuur in Odoo geboekt is (niet voor Belgische bedrijven: die krijgen Peppol)",w_payment:"Als een openstaande factuur later betaald wordt",w_refund:"Als een creditnota in Odoo geboekt is",w_reminder:"3 uur na een onafgewerkte bestelling, alleen met toestemming, één keer",
+  s_refresh:"Vernieuwen",s_jobs:"Geplande taken",s_job:"Taak",s_sched:"Schema",s_last:"Laatste keer",s_runs:"Runs 24u",s_fails:"Fouten 24u",s_errors:"Meldingen bij bestellingen (14 dagen)",s_kind:"Soort",s_text:"Melding",s_ok:"Alles werkt",s_warn:"Aandacht nodig",s_bad:"Probleem",
+  n_dns:"DNS",n_site_live:"www.evchargeking.com",n_site_preview:"Nieuwe site (preview)",n_shop:"Webshopdienst",n_mollie:"Mollie",n_odoo:"Odoo",n_mail:"Automatische e-mails",n_pdf:"Pdf-dienst",n_jobs:"Geplande taken",n_errors:"Fouten",n_config:"Instellingen"},
+ en:{login_h:"Admin",login_p:"Webshop dashboard",pw:"Password",in:"Sign in",out:"Sign out",
+  v_overview:"Overview",v_visitors:"Visitors",v_orders:"Orders",v_products:"Products",v_transactions:"Transactions",v_messages:"Messages",v_templates:"Templates",v_system:"System",
+  c_vis:"Visitors per day",visitors:"Unique visitors",pageviews:"Page views",c_ord:"Orders per day",orders:"Orders",rev:"Revenue incl. VAT",
+  ord_note:"Confirmed sales orders of the webshop team in Odoo (old and new webshop).",top_pages:"Most viewed pages",sources:"Sources",languages:"Languages",campaigns:"Campaigns",latest:"Latest orders",checkout:"New webshop: checkout",
   k_vis:"Unique visitors",k_pv:"Page views",k_ord:"Orders",k_rev:"Revenue incl. VAT",k_conv:"Conversion",k_aov:"Avg. order",per_day:"per day",of_visitors:"of visitors",excl:"excl. VAT",
-  wrong:"Wrong password.",many:"Too many attempts. Try again in 15 minutes.",nc:"The password has not been set yet (secret EVCK_ADMIN_PASSWORD in Supabase).",fail:"Something went wrong. Please try again.",
+  wrong:"Wrong password.",many:"Too many attempts. Try again in 15 minutes.",nc:"The password has not been set yet (secret EVCK_ADMIN_PASSWORD in Supabase).",fail:"Something went wrong.",
   none:"No data yet.",since:"Visitors counted since",notyet:"The counter is on; the first visits appear as soon as the new site gets visitors.",preview:"page views on the preview site (not counted)",
-  order:"Order",date:"Date",cust:"Customer",ref:"Reference",total:"Total",paid:"Paid",started:"Started",paidn:"Paid",rate:"Completed",mail:"Automatic e-mails",pay:"Payments",mail_ok:"working (noreply@evchargeking.com)",mail_wait:"via noreply@belinus.com, waiting for DNS",direct:"(direct)",page:"Page",views:"Views",visits:"Visits",yes:"yes",no:"no"}};
-let L=(()=>{try{return localStorage.getItem("evck-admin-lang")||"nl"}catch(e){return "nl"}})(), DAYS=30, DATA=null;
-const t=k=>(T[L]||T.nl)[k]||k, $=id=>document.getElementById(id);
+  order:"Order",date:"Date",cust:"Customer",ref:"Reference",total:"Total",paid:"Paid",started:"Started",paidn:"Paid",rate:"Completed",direct:"(direct)",page:"Page",views:"Views",yes:"yes",
+  product:"Product",qty:"Qty",norders:"Orders",rev_ex:"Revenue excl. VAT",variants:"Most chosen",p_note:"Order lines of confirmed webshop orders in Odoo, without shipping.",
+  tx_count:"Transactions",tx_paid:"Paid",tx_ref:"Refunded",status:"Status",method:"Method",amount:"Amount",refunded:"Refunded",source:"Source",shop_order:"Webshop",odoo:"Odoo",all:"All",
+  st_paid:"paid",st_open:"open",st_pending:"pending",st_failed:"failed",st_canceled:"cancelled",st_expired:"expired",st_authorized:"authorised",
+  m_kind:"Message",m_to:"To",m_via:"Sent via",m_doc:"Attachment",m_sent:"sent",m_error:"error",m_skipped:"skipped","m_?":"?",m_none:"No automatic e-mails in this period yet.",m_health:"Last check of noreply@evchargeking.com",
+  k_confirmation:"Order confirmation",k_shipped:"Shipped",k_invoice:"Invoice",k_payment:"Payment confirmation",k_refund:"Credit note",k_reminder:"Reminder",
+  t_mails:"E-mails",t_docs:"PDF documents",t_subject:"Subject",t_from:"From",t_reply:"Reply to",t_when:"When",t_att:"Attachment",t_sample:"Sample with a made-up customer. Nothing is sent.",t_loading:"Making the preview…",t_open:"Open PDF",
+  d_orderbevestiging:"Order confirmation",d_leveringsbon:"Delivery note",d_factuur:"Invoice",d_creditnota:"Credit note",d_betalingsbevestiging:"Payment confirmation",
+  w_confirmation:"Right after payment",w_shipped:"When the delivery is validated in Odoo (with DPD tracking)",w_invoice:"When the invoice is posted in Odoo (not for Belgian companies: they get Peppol)",w_payment:"When an open invoice is paid later",w_refund:"When a credit note is posted in Odoo",w_reminder:"3 hours after an unfinished order, only with consent, once",
+  s_refresh:"Refresh",s_jobs:"Scheduled jobs",s_job:"Job",s_sched:"Schedule",s_last:"Last run",s_runs:"Runs 24h",s_fails:"Failures 24h",s_errors:"Order notices (14 days)",s_kind:"Kind",s_text:"Notice",s_ok:"All working",s_warn:"Needs attention",s_bad:"Problem",
+  n_dns:"DNS",n_site_live:"www.evchargeking.com",n_site_preview:"New site (preview)",n_shop:"Webshop service",n_mollie:"Mollie",n_odoo:"Odoo",n_mail:"Automatic e-mails",n_pdf:"PDF service",n_jobs:"Scheduled jobs",n_errors:"Errors",n_config:"Settings"}};
+const MAILS=[["confirmation","orderbevestiging"],["shipped","leveringsbon"],["invoice","factuur"],["payment","betalingsbevestiging"],["refund","creditnota"],["reminder",null]];
+const DOCS=["orderbevestiging","leveringsbon","factuur","creditnota","betalingsbevestiging"];
+let L=(()=>{try{return localStorage.getItem("evck-admin-lang")||"nl"}catch(e){return "nl"}})(),DAYS=30,VIEW="overview",CACHE={},TPL={type:"mail",kind:"confirmation",lang:"nl"},SYS=null,TXF="all",lastStats=null,tplUrl=null;
+const t=k=>(T[L]||T.nl)[k]??k,$=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const loc=()=>L==="en"?"en-GB":"nl-BE", num=n=>Number(n||0).toLocaleString(loc()), eur=n=>"€ "+Number(n||0).toLocaleString(loc(),{minimumFractionDigits:2,maximumFractionDigits:2});
+const loc=()=>L==="en"?"en-GB":"nl-BE",num=n=>Number(n||0).toLocaleString(loc()),eur=n=>"€ "+Number(n||0).toLocaleString(loc(),{minimumFractionDigits:2,maximumFractionDigits:2});
 const dfmt=d=>new Date(d+"T12:00:00").toLocaleDateString(loc(),{day:"numeric",month:"short"});
+const dt=v=>v?new Date(String(v).includes("T")?v:String(v).replace(" ","T")+"Z").toLocaleString(loc(),{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}):"–";
 const tok=()=>{try{return sessionStorage.getItem("evck-admin")||""}catch(e){return ""}};
 function setTok(v){try{v?sessionStorage.setItem("evck-admin",v):sessionStorage.removeItem("evck-admin")}catch(e){}}
-function applyLang(){document.documentElement.lang=L;document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));document.querySelectorAll("#lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===L));if(DATA)render(DATA);}
-async function call(path,body){const r=await fetch(API+path,{method:"POST",headers:{"content-type":"application/json",...(tok()?{authorization:"Bearer "+tok()}:{})},body:JSON.stringify(body||{})});return {status:r.status,j:await r.json().catch(()=>({}))};}
+async function call(path,body,raw){const r=await fetch(API+path,{method:"POST",headers:{"content-type":"application/json",...(tok()?{authorization:"Bearer "+tok()}:{})},body:JSON.stringify(body||{})});
+  if(r.status===401&&path!=="/login"){signOut();throw new Error("unauthorized");} if(raw)return r; return {status:r.status,j:await r.json().catch(()=>({}))};}
+function signOut(){setTok("");CACHE={};SYS=null;$("app").classList.add("hide");$("login").classList.remove("hide");}
+
+// ---- shell
+function buildNav(){$("nav").innerHTML=VIEWS.map(v=>`<button data-v="${v}" class="${v===VIEW?"on":""}" title="${esc(t("v_"+v))}"><svg class="ic" viewBox="0 0 24 24">${ICONS[v]}</svg><span class="lb">${esc(t("v_"+v))}</span>${v==="system"?'<i class="dot" id="sysdot"></i>':""}</button>`).join("");sysDot();}
+$("nav").onclick=e=>{const b=e.target.closest("button[data-v]");if(!b)return;go(b.dataset.v);document.documentElement.classList.remove("open");};
+$("edge").onclick=()=>{document.documentElement.classList.toggle("rail");try{localStorage.setItem("evck-admin-rail",document.documentElement.classList.contains("rail")?"1":"")}catch(e){}if(lastStats)setTimeout(()=>drawCharts(lastStats),320);};
+$("menu").onclick=()=>document.documentElement.classList.toggle("open");
+try{if(localStorage.getItem("evck-admin-rail"))document.documentElement.classList.add("rail")}catch(e){}
+function go(v){VIEW=VIEWS.includes(v)?v:"overview";if(location.hash!=="#"+VIEW)history.replaceState(null,"","#"+VIEW);buildNav();$("title").textContent=t("v_"+VIEW);
+  $("range").classList.toggle("hide",["templates","system"].includes(VIEW));render();}
+addEventListener("hashchange",()=>go(location.hash.slice(1)));
+$("range").onclick=e=>{const b=e.target.closest("button");if(!b)return;DAYS=+b.dataset.d;document.querySelectorAll("#range button").forEach(x=>x.classList.toggle("on",x===b));CACHE={};render();};
+$("lang").onclick=e=>{const b=e.target.closest("button");if(!b)return;L=b.dataset.l;try{localStorage.setItem("evck-admin-lang",L)}catch(_){}applyLang();};
+function applyLang(){document.documentElement.lang=L;document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));document.querySelectorAll("#lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===L));if(!$("app").classList.contains("hide"))go(VIEW);}
 $("lf").onsubmit=async e=>{e.preventDefault();$("lerr").textContent="";const {status,j}=await call("/login",{password:$("pw").value});
   if(j.token){setTok(j.token);$("pw").value="";show();}else $("lerr").textContent=status===401?t("wrong"):status===429?t("many"):status===503?t("nc"):t("fail");};
-$("out").onclick=()=>{setTok("");DATA=null;$("app").classList.add("hide");$("login").classList.remove("hide");};
-$("range").onclick=e=>{const b=e.target.closest("button");if(!b)return;DAYS=+b.dataset.d;document.querySelectorAll("#range button").forEach(x=>x.classList.toggle("on",x===b));load();};
-$("lang").onclick=e=>{const b=e.target.closest("button");if(!b)return;L=b.dataset.l;try{localStorage.setItem("evck-admin-lang",L)}catch(_){}applyLang();};
-async function show(){$("login").classList.add("hide");$("app").classList.remove("hide");await load();}
-async function load(){const {status,j}=await call("/stats",{days:DAYS});if(status===401){$("out").click();return;}DATA=j;render(j);}
-setInterval(()=>{if(tok()&&!document.hidden&&DATA)load();},5*60e3);
+$("out").onclick=signOut;
+function show(){$("login").classList.add("hide");$("app").classList.remove("hide");go(location.hash.slice(1)||"overview");loadSys();}
+function data(path){const k=path+"|"+DAYS;if(!CACHE[k])CACHE[k]=call(path,{days:DAYS}).then(r=>r.j);return CACHE[k];}
+setInterval(()=>{if(tok()&&!document.hidden){CACHE={};if(VIEW!=="templates")render();loadSys();}},5*60e3);
+const box=(title,inner)=>`<div class="card"><h2>${title}</h2>${inner}</div>`;
+const empty=s=>`<p class="note">${esc(s||t("none"))}</p>`;
+async function render(){const v=VIEW,m=$("main");m.innerHTML=`<p class="loading">…</p>`;
+  try{await ({overview:vOverview,visitors:vVisitors,orders:vOrders,products:vProducts,transactions:vTx,messages:vMsg,templates:vTpl,system:vSys}[v])(m);}
+  catch(e){if(VIEW===v&&e.message!=="unauthorized")m.innerHTML=empty(t("fail")+" "+e.message);}}
 
-// bar chart: two series, the second optional on its own right axis (line)
+// ---- charts
 function chart(el,rows,a,b,opt){
-  const W=Math.max(320,el.clientWidth||900),H=230,P={l:38,r:opt.right?54:12,t:10,b:26},n=rows.length,iw=W-P.l-P.r,ih=H-P.t-P.b,bw=iw/n;
+  const W=Math.max(320,el.clientWidth||900),H=230,P={l:38,r:opt.right?54:12,t:10,b:26},n=rows.length||1,iw=W-P.l-P.r,ih=H-P.t-P.b,bw=iw/n;
   const ma=Math.max(1,...rows.map(r=>r[a.k]),...(opt.right?[]:rows.map(r=>r[b.k]))),mb=Math.max(1,...rows.map(r=>r[b.k]));
   const nice=m=>{const p=Math.pow(10,Math.floor(Math.log10(m))),f=m/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p;},ya=nice(ma),yb=opt.right?nice(mb):ya;
   const y=(v,m)=>P.t+ih-(v/m)*ih;let g="";
@@ -119,29 +189,72 @@ function chart(el,rows,a,b,opt){
   if(opt.right){const pts=rows.map((r,i)=>`${P.l+i*bw+bw/2},${y(r[b.k],yb)}`).join(" ");g+=`<polyline points="${pts}" fill="none" stroke="${b.c}" stroke-width="2"/>`;}
   rows.forEach((r,i)=>g+=`<rect data-i="${i}" x="${P.l+i*bw}" y="${P.t}" width="${bw}" height="${ih}" fill="transparent"/>`);
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img">${g}</svg>`;
-  const tip=$("tip");el.querySelector("svg").onmousemove=e=>{const i=e.target.dataset?.i;if(i==null){tip.classList.add("hide");return;}const r=rows[i];
+  const tip=$("tip"),sv=el.querySelector("svg");sv.onmousemove=e=>{const i=e.target.dataset?.i;if(i==null){tip.classList.add("hide");return;}const r=rows[i];
     tip.innerHTML=`<b>${new Date(r.day+"T12:00:00").toLocaleDateString(loc(),{weekday:"short",day:"numeric",month:"long"})}</b><br>${esc(a.label)}: ${opt.fmtA(r[a.k])}<br>${esc(b.label)}: ${opt.fmtB(r[b.k])}`;
-    tip.style.left=Math.min(e.clientX+14,innerWidth-220)+"px";tip.style.top=(e.clientY+14)+"px";tip.classList.remove("hide");};
-  el.querySelector("svg").onmouseleave=()=>tip.classList.add("hide");
-}
-function bars(rows,label){if(!rows.length)return `<p class="note">${t("none")}</p>`;const m=Math.max(...rows.map(r=>r[1]));
-  return `<table><thead><tr><th>${label}</th><th class="r">${t("views")}</th><th style="width:30%"></th></tr></thead><tbody>${rows.map(([k,v])=>`<tr><td>${esc(k==="(direct)"?t("direct"):k)}</td><td class="r">${num(v)}</td><td><div class="bar" style="width:${v/m*100}%"></div></td></tr>`).join("")}</tbody></table>`;}
-function render(d){
-  const s=d.series||[],T0=d.totals||{},n=s.length||1,conv=T0.visitors?T0.orders/T0.visitors:null;
-  $("kpis").innerHTML=[[t("k_vis"),num(T0.visitors),num(Math.round(T0.visitors/n))+" "+t("per_day")],[t("k_pv"),num(T0.pageviews),num(Math.round(T0.pageviews/n))+" "+t("per_day")],
+    tip.style.left=Math.min(e.clientX+14,innerWidth-230)+"px";tip.style.top=(e.clientY+14)+"px";tip.classList.remove("hide");};sv.onmouseleave=()=>tip.classList.add("hide");}
+const legend=(a,b)=>`<span class="lg"><span><i class="sq" style="background:${a[1]}"></i>${esc(a[0])}</span><span><i class="sq" style="background:${b[1]}"></i>${esc(b[0])}</span></span>`;
+function bars(rows,label,col=t("views")){if(!rows||!rows.length)return empty();const m=Math.max(...rows.map(r=>r[1]));
+  return `<div class="tw"><table><thead><tr><th>${label}</th><th class="r">${col}</th><th style="width:30%"></th></tr></thead><tbody>${rows.map(([k,v])=>`<tr><td>${esc(k==="(direct)"?t("direct"):k)}</td><td class="r">${num(v)}</td><td><div class="bar" style="width:${v/m*100}%"></div></td></tr>`).join("")}</tbody></table></div>`;}
+function kpis(d){const s=d.series||[],T0=d.totals||{},n=s.length||1,conv=T0.visitors?T0.orders/T0.visitors:null;
+  return `<div class="kpis">${[[t("k_vis"),num(T0.visitors),num(Math.round(T0.visitors/n))+" "+t("per_day")],[t("k_pv"),num(T0.pageviews),num(Math.round(T0.pageviews/n))+" "+t("per_day")],
     [t("k_ord"),num(T0.orders),(T0.orders/n).toLocaleString(loc(),{maximumFractionDigits:1})+" "+t("per_day")],[t("k_rev"),eur(T0.revenue_inc),eur(T0.revenue_ex)+" "+t("excl")],
     [t("k_aov"),T0.orders?eur(T0.revenue_inc/T0.orders):"–",""],[t("k_conv"),conv==null?"–":(conv*100).toLocaleString(loc(),{maximumFractionDigits:1})+" %",t("of_visitors")]]
-    .map(([a,b,c])=>`<div class="kpi"><span class="caps">${a}</span><b>${b}</b><small>${c}</small></div>`).join("");
-  chart($("chVis"),s,{k:"visitors",c:"#6d74ff",label:t("visitors")},{k:"pageviews",c:"#2b2f6b",label:t("pageviews")},{fmtA:num,fmtB:num});
-  chart($("chOrd"),s,{k:"orders",c:"#080dd4",label:t("orders")},{k:"revenue_inc",c:"#2fbf71",label:t("rev")},{right:true,fmtA:num,fmtB:v=>"€"+num(Math.round(v))});
-  $("visNote").textContent=(d.tracking_since?t("since")+" "+new Date(d.tracking_since).toLocaleString(loc())+".":t("notyet"))+(T0.preview_pageviews?` · ${num(T0.preview_pageviews)} ${t("preview")}`:"");
-  $("pages").innerHTML=bars(d.top_pages||[],t("page"));$("sources").innerHTML=bars(d.sources||[],t("sources"));
-  const o=d.latest_orders||[];$("orders").innerHTML=o.length?`<table><thead><tr><th>${t("order")}</th><th>${t("date")}</th><th>${t("cust")}</th><th>${t("ref")}</th><th class="r">${t("total")}</th><th class="r">${t("paid")}</th></tr></thead><tbody>${o.map(x=>`<tr><td>${esc(x.name)}</td><td>${new Date(x.date.replace(" ","T")+"Z").toLocaleString(loc(),{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</td><td>${esc(x.customer)}</td><td>${esc(x.ref)}</td><td class="r">${eur(x.total)}</td><td class="r">${x.paid>=x.total-0.01?`<span class="pill ok">${t("yes")}</span>`:`<span class="pill warn">${eur(x.paid)}</span>`}</td></tr>`).join("")}</tbody></table>`:`<p class="note">${d.odoo_error?esc(d.odoo_error):t("none")}</p>`;
-  $("funnel").innerHTML=`<table><tbody><tr><td>${t("started")}</td><td class="r">${num(T0.checkouts)}</td></tr><tr><td>${t("paidn")}</td><td class="r">${num(T0.checkouts_paid)}</td></tr><tr><td>${t("rate")}</td><td class="r">${T0.checkouts?Math.round(T0.checkouts_paid/T0.checkouts*100)+" %":"–"}</td></tr></tbody></table>`;
-  const st=d.status||{};$("status").innerHTML=`<table><tbody><tr><td>${t("pay")}</td><td class="r"><span class="pill ${st.payments==="mollie-live"?"ok":"warn"}">${esc(st.payments||"?")}</span></td></tr><tr><td>${t("mail")}</td><td class="r"><span class="pill ${st.mail_check==="delivered"?"ok":"warn"}">${st.mail_check==="delivered"?t("mail_ok"):t("mail_wait")}</span></td></tr></tbody></table>`;
-}
-addEventListener("resize",()=>{if(DATA)render(DATA);});
-applyLang(); if(tok())show();
+    .map(([a,b,c])=>`<div class="kpi"><span class="caps">${a}</span><b>${b}</b><small>${c}</small></div>`).join("")}</div>`;}
+const visCard=d=>`<div class="card"><h2>${esc(t("c_vis"))}${legend([t("visitors"),"#6d74ff"],[t("pageviews"),"#2b2f6b"])}</h2><div id="chVis"></div><p class="note">${(d.tracking_since?t("since")+" "+dt(d.tracking_since)+".":t("notyet"))+(d.totals?.preview_pageviews?` · ${num(d.totals.preview_pageviews)} ${t("preview")}`:"")}</p></div>`;
+const ordCard=()=>`<div class="card"><h2>${esc(t("c_ord"))}${legend([t("orders"),"#080dd4"],[t("rev"),"#2fbf71"])}</h2><div id="chOrd"></div><p class="note">${esc(t("ord_note"))}</p></div>`;
+function drawCharts(d){const s=d.series||[];if($("chVis"))chart($("chVis"),s,{k:"visitors",c:"#6d74ff",label:t("visitors")},{k:"pageviews",c:"#2b2f6b",label:t("pageviews")},{fmtA:num,fmtB:num});
+  if($("chOrd"))chart($("chOrd"),s,{k:"orders",c:"#080dd4",label:t("orders")},{k:"revenue_inc",c:"#2fbf71",label:t("rev")},{right:true,fmtA:num,fmtB:v=>"€"+num(Math.round(v))});}
+const ordersTable=(o,err)=>o&&o.length?`<div class="tw"><table><thead><tr><th>${t("order")}</th><th>${t("date")}</th><th>${t("cust")}</th><th>${t("ref")}</th><th class="r">${t("total")}</th><th class="r">${t("paid")}</th></tr></thead><tbody>${o.map(x=>`<tr><td>${esc(x.name)}</td><td>${dt(x.date)}</td><td>${esc(x.customer)}</td><td class="mono">${esc(x.ref)}</td><td class="r">${eur(x.total)}</td><td class="r">${x.paid>=x.total-0.01?`<span class="pill ok">${t("yes")}</span>`:`<span class="pill warn">${eur(x.paid)}</span>`}</td></tr>`).join("")}</tbody></table></div>`:empty(err);
+async function vOverview(m){const d=await data("/stats");lastStats=d;if(VIEW!=="overview")return;m.innerHTML=kpis(d)+visCard(d)+ordCard();drawCharts(d);}
+async function vVisitors(m){const d=await data("/stats");lastStats=d;if(VIEW!=="visitors")return;
+  m.innerHTML=visCard(d)+`<div class="grid2">${box(t("top_pages"),bars(d.top_pages,t("page")))}${box(t("sources"),bars(d.sources,t("sources")))}</div><div class="grid2">${box(t("languages"),bars(d.languages,t("languages")))}${box(t("campaigns"),bars(d.campaigns,t("campaigns")))}</div>`;drawCharts(d);}
+async function vOrders(m){const d=await data("/stats");lastStats=d;if(VIEW!=="orders")return;const T0=d.totals||{};
+  m.innerHTML=ordCard()+box(t("latest"),ordersTable(d.latest_orders,d.odoo_error))+box(t("checkout"),`<table><tbody><tr><td>${t("started")}</td><td class="r">${num(T0.checkouts)}</td></tr><tr><td>${t("paidn")}</td><td class="r">${num(T0.checkouts_paid)}</td></tr><tr><td>${t("rate")}</td><td class="r">${T0.checkouts?Math.round(T0.checkouts_paid/T0.checkouts*100)+" %":"–"}</td></tr></tbody></table>`);drawCharts(d);}
+async function vProducts(m){const d=await data("/products");if(VIEW!=="products")return;const p=d.products||[];
+  if(!p.length){m.innerHTML=box(t("v_products"),empty(d.error));return;}
+  const mx=Math.max(...p.map(x=>x.revenue_ex)),tq=p.reduce((a,x)=>a+x.qty,0),tr=p.reduce((a,x)=>a+x.revenue_ex,0);
+  m.innerHTML=`<div class="kpis"><div class="kpi"><span class="caps">${t("v_products")}</span><b>${num(p.length)}</b></div><div class="kpi"><span class="caps">${t("qty")}</span><b>${num(tq)}</b></div><div class="kpi"><span class="caps">${t("rev_ex")}</span><b>${eur(tr)}</b></div></div>`+
+  box(t("v_products"),`<div class="tw"><table><thead><tr><th>#</th><th>${t("product")}</th><th class="r">${t("qty")}</th><th class="r">${t("norders")}</th><th class="r">${t("rev_ex")}</th><th style="width:16%"></th><th>${t("variants")}</th></tr></thead><tbody>${p.map((x,i)=>`<tr><td class="sub">${i+1}</td><td>${esc(x.name)}</td><td class="r">${num(x.qty)}</td><td class="r">${num(x.orders)}</td><td class="r">${eur(x.revenue_ex)}</td><td><div class="bar" style="width:${x.revenue_ex/mx*100}%"></div></td><td class="sub">${x.variants.map(([v,q])=>`${esc(v)} (${num(q)})`).join(" · ")}</td></tr>`).join("")}</tbody></table></div><p class="note">${esc(t("p_note"))}</p>`);}
+async function vTx(m){const d=await data("/transactions");if(VIEW!=="transactions")return;
+  if(d.error){m.innerHTML=box(t("v_transactions"),empty(d.error+" "+(d.detail||"")));return;}
+  const tx=d.transactions||[],sts=[...new Set(tx.map(x=>x.status))],cls=s=>s==="paid"?"ok":["open","pending","authorized"].includes(s)?"warn":"bad";
+  const rows=tx.filter(x=>TXF==="all"||x.status===TXF);
+  m.innerHTML=`<div class="kpis"><div class="kpi"><span class="caps">${t("tx_count")}</span><b>${num(d.count)}</b></div><div class="kpi"><span class="caps">${t("tx_paid")}</span><b>${eur(d.paid_total)}</b></div><div class="kpi"><span class="caps">${t("tx_ref")}</span><b>${eur(d.refunded_total)}</b></div></div>`+
+  box(t("v_transactions"),`<div class="toolbar"><span class="caps">${t("status")}</span><select id="txf"><option value="all">${t("all")}</option>${sts.map(s=>`<option value="${s}" ${s===TXF?"selected":""}>${esc(t("st_"+s))}</option>`).join("")}</select></div>
+  ${rows.length?`<div class="tw"><table><thead><tr><th>${t("date")}</th><th>${t("status")}</th><th>${t("method")}</th><th class="r">${t("amount")}</th><th class="r">${t("refunded")}</th><th>${t("source")}</th><th>${t("shop_order")}</th><th>${t("odoo")}</th><th>Mollie</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${dt(x.created)}</td><td><span class="pill ${cls(x.status)}">${esc(t("st_"+x.status))}</span></td><td>${esc(x.method||"–")}</td><td class="r">${eur(x.amount)}</td><td class="r">${x.refunded?eur(x.refunded):""}</td><td class="sub">${esc(x.source)}</td><td class="mono">${esc(x.order||"")}</td><td>${esc(x.odoo||"")}</td><td class="mono"><a href="https://my.mollie.com/dashboard/payments/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${esc(x.id)}</a></td></tr>`).join("")}</tbody></table></div>`:empty()}`);
+  $("txf").onchange=e=>{TXF=e.target.value;vTx(m);};}
+async function vMsg(m){const d=await data("/messages");if(VIEW!=="messages")return;const r=d.messages||[],h=d.health;
+  const cls=s=>s==="sent"?"ok":s==="error"?"bad":"mut";
+  m.innerHTML=(h?`<p class="note" style="margin:0 0 12px">${esc(t("m_health"))}: ${dt(h.at)} · ${h.sent?`<span class="pill ok">${t("m_sent")}</span>`:h.error?`<span class="pill bad">${esc(h.error)}</span>`:`<span class="pill warn">DNS</span>`}</p>`:"")+
+  box(t("v_messages"),r.length?`<div class="tw"><table><thead><tr><th>${t("date")}</th><th>${t("m_kind")}</th><th>${t("order")}</th><th>${t("m_to")}</th><th>${t("status")}</th><th>${t("m_via")}</th><th>${t("m_doc")}</th></tr></thead><tbody>${r.map(x=>`<tr><td>${dt(x.at)}</td><td>${esc(t("k_"+x.kind))}${x.test?' <span class="pill mut">test</span>':""}</td><td class="mono">${esc(x.odoo||x.order)}</td><td class="mono">${esc(x.to)}</td><td><span class="pill ${cls(x.status)}">${esc(t("m_"+x.status))}</span>${x.error?`<div class="sub">${esc(x.error)}</div>`:""}</td><td class="sub">${esc(x.via||"")}</td><td class="sub">${esc(x.doc||"")}</td></tr>`).join("")}</tbody></table></div>`:empty(t("m_none")));}
+// ---- templates: live previews made by the shop service with a made-up customer
+function vTpl(m){m.innerHTML=`<div class="tpl"><div class="card tlist"><h2>${esc(t("t_mails"))}</h2>${MAILS.map(([k])=>`<button data-type="mail" data-kind="${k}" class="${TPL.type==="mail"&&TPL.kind===k?"on":""}">${esc(t("k_"+k))}<small>${esc(t("w_"+k))}</small></button>`).join("")}
+    <h2 style="margin-top:16px">${esc(t("t_docs"))}</h2>${DOCS.map(k=>`<button data-type="pdf" data-kind="${k}" class="${TPL.type==="pdf"&&TPL.kind===k?"on":""}">${esc(t("d_"+k))}<small>PDF · Nextcloud › Documents/evchargeking</small></button>`).join("")}</div>
+    <div class="card"><div class="toolbar"><div class="seg" id="tlang">${["nl","fr","en"].map(l=>`<button data-l="${l}" class="${TPL.lang===l?"on":""}">${l.toUpperCase()}</button>`).join("")}</div><span class="sub">${esc(t("t_sample"))}</span></div><div id="tview"><p class="loading">${esc(t("t_loading"))}</p></div></div></div>`;
+  m.querySelector(".tlist").onclick=e=>{const b=e.target.closest("button");if(!b)return;TPL.type=b.dataset.type;TPL.kind=b.dataset.kind;vTpl(m);};
+  $("tlang").onclick=e=>{const b=e.target.closest("button");if(!b)return;TPL.lang=b.dataset.l;vTpl(m);};
+  loadTpl().catch(e=>{if($("tview"))$("tview").innerHTML=empty(t("fail")+" "+e.message);});}
+async function loadTpl(){const v=$("tview"),key=JSON.stringify(TPL);v.dataset.k=key;
+  if(TPL.type==="pdf"){const r=await call("/template",TPL,true);if(v.dataset.k!==key)return;if(!r.ok){v.innerHTML=empty(t("fail"));return;}
+    if(tplUrl)URL.revokeObjectURL(tplUrl);tplUrl=URL.createObjectURL(await r.blob());
+    v.innerHTML=`<p class="note" style="margin:0 0 10px"><a href="${tplUrl}" target="_blank" rel="noopener">${esc(t("t_open"))}</a> · Nextcloud: Documents/evchargeking/Voorbeelden/</p><iframe class="frame" src="${tplUrl}" title="PDF"></iframe>`;return;}
+  const {j}=await call("/template",TPL);if(v.dataset.k!==key)return;if(!j.html){v.innerHTML=empty(t("fail")+" "+(j.detail||""));return;}
+  const doc=(MAILS.find(x=>x[0]===TPL.kind)||[])[1];
+  v.innerHTML=`<div class="tw"><table><tbody><tr><td class="sub">${t("t_subject")}</td><td><b>${esc(j.subject)}</b></td></tr><tr><td class="sub">${t("t_from")}</td><td>${esc(j.from)}</td></tr><tr><td class="sub">${t("t_reply")}</td><td>${esc(j.reply_to)}</td></tr><tr><td class="sub">${t("t_when")}</td><td>${esc(t("w_"+TPL.kind))}</td></tr><tr><td class="sub">${t("t_att")}</td><td>${doc?esc(t("d_"+doc))+" (PDF)":"–"}</td></tr></tbody></table></div><iframe class="frame" id="mframe" style="margin-top:12px" sandbox="" title="E-mail"></iframe>`;
+  $("mframe").srcdoc=j.html;}
+// ---- system monitor
+async function loadSys(){try{const {j}=await call("/system",{});SYS=j;sysDot();return j;}catch(e){return null;}}
+const lvl=c=>c.ok===true?"ok":c.ok==="warn"?"warn":"bad";
+function sysDot(){const d=$("sysdot");if(!d||!SYS||!SYS.checks)return;const ls=SYS.checks.map(lvl);d.className="dot "+(ls.includes("bad")?"bad":ls.includes("warn")?"warn":"ok");}
+async function vSys(m){if(!SYS)await loadSys();if(VIEW!=="system")return;if(!SYS||!SYS.checks){m.innerHTML=empty(t("fail"));return;}const C=SYS.checks,ls=C.map(lvl),all=ls.includes("bad")?"bad":ls.includes("warn")?"warn":"ok";
+  const jobs=(C.find(c=>c.name==="jobs")||{}).info||[],errs=(C.find(c=>c.name==="errors")||{}).info||[];
+  m.innerHTML=`<div class="toolbar"><span class="pill ${all}">${esc(t("s_"+all))}</span><span class="sub">${dt(SYS.at)}</span><button class="btn ghost" id="sref">${esc(t("s_refresh"))}</button></div>
+  <div class="checks">${C.map(c=>`<div class="chk"><div class="hd"><i class="st ${lvl(c)}"></i>${esc(t("n_"+c.name))}<span class="ms">${num(c.ms)} ms</span></div><div class="sub">${esc(c.detail)}</div></div>`).join("")}</div>
+  ${box(t("s_jobs"),jobs.length?`<div class="tw"><table><thead><tr><th>${t("s_job")}</th><th>${t("s_sched")}</th><th>${t("s_last")}</th><th>${t("status")}</th><th class="r">${t("s_runs")}</th><th class="r">${t("s_fails")}</th></tr></thead><tbody>${jobs.map(j=>`<tr><td class="mono">${esc(j.job)}</td><td class="mono">${esc(j.schedule)}</td><td>${dt(j.last_start)}</td><td><span class="pill ${j.last_status==="succeeded"?"ok":j.last_status?"bad":"mut"}">${esc(j.last_status||"–")}</span>${j.last_status&&j.last_status!=="succeeded"?`<div class="sub">${esc(j.last_message||"")}</div>`:""}</td><td class="r">${num(j.runs_24h)}</td><td class="r">${num(j.fails_24h)}</td></tr>`).join("")}</tbody></table></div>`:empty())}
+  ${box(t("s_errors"),errs.length?`<div class="tw"><table><thead><tr><th>${t("date")}</th><th>${t("order")}</th><th>${t("s_kind")}</th><th>${t("s_text")}</th></tr></thead><tbody>${errs.map(x=>`<tr><td>${dt(x.at)}</td><td class="mono">${esc(x.order)}</td><td class="mono">${esc(x.kind)}</td><td class="sub">${esc(x.text)}</td></tr>`).join("")}</tbody></table></div>`:empty())}`;
+  $("sref").onclick=async()=>{$("sref").disabled=true;await loadSys();vSys(m);};}
+addEventListener("resize",()=>{if(lastStats&&["overview","visitors","orders"].includes(VIEW))drawCharts(lastStats);});
+applyLang();buildNav();if(tok())show();
 </script>
 </body>
 </html>
