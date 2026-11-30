@@ -124,9 +124,9 @@ U:tp_expired§Expired
 U:tp_order§Order
 U:tp_amount§Amount
 U:calc_btn§Calculate your savings
-U:sup_o1_h§Through the Belinus service portal
-U:sup_o1_p§Sign up or sign in at the portal and send a support ticket from there. You follow your ticket, your orders and your invoices in the same place.
-U:sup_o1_b§Open the service portal
+U:sup_o1_h§Through our service form
+U:sup_o1_p§Describe your question or problem in the service form. You get a confirmation by e-mail and follow your ticket through the link in that e-mail.
+U:sup_o1_b§Create a service ticket
 U:sup_o2_h§By e-mail
 U:sup_o2_p§Prefer e-mail? Write to us and we answer as soon as possible.
 U:sup_note§EVChargeking is a Belinus group company. The service portal is shared by all Belinus companies; your EVChargeking orders and invoices stay marked as EVChargeking documents.

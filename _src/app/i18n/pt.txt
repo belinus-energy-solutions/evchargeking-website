@@ -105,9 +105,9 @@ U:tp_expired§Expirado
 U:tp_order§Encomenda
 U:tp_amount§Montante
 U:calc_btn§Calcule a sua poupança
-U:sup_o1_h§Através do portal de serviço Belinus
-U:sup_o1_p§Registe-se ou inicie sessão no portal e envie a partir daí um pedido de apoio. No mesmo local acompanha o pedido, as suas encomendas e as suas faturas.
-U:sup_o1_b§Abrir o portal de serviço
+U:sup_o1_h§Através do nosso formulário de serviço
+U:sup_o1_p§Descreva a sua questão ou problema no formulário de serviço. Recebe uma confirmação por e-mail e acompanha o pedido através da ligação nesse e-mail.
+U:sup_o1_b§Criar um pedido de serviço
 U:sup_o2_h§Por e-mail
 U:sup_o2_p§Prefere o e-mail? Escreva-nos e responderemos o mais depressa possível.
 U:sup_note§A EVChargeking é uma empresa do grupo Belinus. O portal de serviço é comum a todas as empresas Belinus; as suas encomendas e faturas EVChargeking continuam a ser documentos EVChargeking.

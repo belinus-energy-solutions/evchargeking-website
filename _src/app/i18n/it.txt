@@ -105,9 +105,9 @@ U:tp_expired§Scaduto
 U:tp_order§Ordine
 U:tp_amount§Importo
 U:calc_btn§Calcoli il suo risparmio
-U:sup_o1_h§Tramite il portale di assistenza Belinus
-U:sup_o1_p§Si registri o acceda al portale e invii da lì una richiesta di assistenza. Nello stesso posto segue la richiesta, i suoi ordini e le sue fatture.
-U:sup_o1_b§Apri il portale di assistenza
+U:sup_o1_h§Tramite il nostro modulo di assistenza
+U:sup_o1_p§Descriva la sua domanda o il suo problema nel modulo di assistenza. Riceverà una conferma via e-mail e seguirà la richiesta tramite il link in quell’e-mail.
+U:sup_o1_b§Crea una richiesta di assistenza
 U:sup_o2_h§Via e-mail
 U:sup_o2_p§Preferisce l'e-mail? Ci scriva e le risponderemo il prima possibile.
 U:sup_note§EVChargeking è un'azienda del gruppo Belinus. Il portale di assistenza è comune a tutte le aziende Belinus; ordini e fatture EVChargeking restano documenti EVChargeking.

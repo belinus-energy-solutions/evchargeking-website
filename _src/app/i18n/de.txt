@@ -105,9 +105,9 @@ U:tp_expired§Abgelaufen
 U:tp_order§Bestellung
 U:tp_amount§Betrag
 U:calc_btn§Ihren Vorteil berechnen
-U:sup_o1_h§Über das Belinus-Serviceportal
-U:sup_o1_p§Registrieren Sie sich oder melden Sie sich im Portal an und senden Sie von dort ein Support-Ticket. Ticket, Bestellungen und Rechnungen verfolgen Sie am selben Ort.
-U:sup_o1_b§Serviceportal öffnen
+U:sup_o1_h§Über unser Serviceformular
+U:sup_o1_p§Beschreiben Sie Ihre Frage oder Ihr Problem im Serviceformular. Sie erhalten eine Bestätigung per E-Mail und verfolgen Ihr Ticket über den Link in dieser E-Mail.
+U:sup_o1_b§Serviceticket erstellen
 U:sup_o2_h§Per E-Mail
 U:sup_o2_p§Lieber per E-Mail? Schreiben Sie uns, wir antworten so schnell wie möglich.
 U:sup_note§EVChargeking ist ein Unternehmen der Belinus-Gruppe. Das Serviceportal wird von allen Belinus-Unternehmen gemeinsam genutzt; Ihre EVChargeking-Bestellungen und -Rechnungen bleiben als EVChargeking-Dokumente gekennzeichnet.
