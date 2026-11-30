@@ -105,7 +105,8 @@ jobs:
               if cur:
                   same = cur.get("ActionParameter1") == url and str(cur.get("ActionParameter2")) == code and sorted(x for t in cur.get("Triggers", []) for x in t.get("PatternMatches", [])) == sorted(pats)
                   if same: continue
-                  body["Guid"] = cur["Guid"]
+                  # the zone sits at Bunny's limit of 50 edge rules and addOrUpdate counts an update as a new rule: remove the old version first
+                  api("DELETE", f"/pullzone/{pz['Id']}/edgerules/{cur['Guid']}")
               api("POST", f"/pullzone/{pz['Id']}/edgerules/addOrUpdate", body); n_new += 1
           print(f"redirect rules: {len(rules)} wanted, {n_new} added or updated")
           open(os.environ["GITHUB_ENV"], "a").write(f"PULLZONE_ID={pz['Id']}\n")
