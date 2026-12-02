@@ -116,7 +116,7 @@ async function quote(b: any, opts: { checkVat?: boolean } = {}) {
 // ---------- orders ----------
 const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
 function orderNumber() { const d = new Date().toISOString().slice(2, 10).replace(/-/g, ""); return `EVT${d}-${String(Math.floor(1000 + Math.random() * 9000))}`; }
-const PAYMAP: Record<string, string> = { card: "creditcard", bancontact: "bancontact", ideal: "ideal", paypal: "paypal", applepay: "applepay", klarna: "klarna", transfer: "banktransfer", eps: "eps", twint: "twint", blik: "blik", p24: "przelewy24", trustly: "trustly", satispay: "satispay", mobilepay: "mobilepay" };
+const PAYMAP: Record<string, string> = { card: "creditcard", googlepay: "creditcard", kbc: "kbc", bancontact: "bancontact", ideal: "ideal", paypal: "paypal", applepay: "applepay", klarna: "klarna", transfer: "banktransfer", eps: "eps", twint: "twint", blik: "blik", p24: "przelewy24", trustly: "trustly", satispay: "satispay", mobilepay: "mobilepay" };
 const MLOCALE: Record<string, string> = { nl: "nl_BE", fr: "fr_BE", en: "en_GB", es: "es_ES", de: "de_DE", it: "it_IT", pt: "pt_PT" };
 
 async function mollie(path: string, init: RequestInit = {}) {
@@ -357,6 +357,19 @@ async function createOrder(req: Request, b: any) {
   if (!res.ok) { await setStatus(row, "failed"); await addEvent(row.id, { mollie_error: res.j?.detail || res.status }); throw new Bad("payment_start", res.j?.detail || "Mollie refused the payment"); }
   await db.from("evck_orders").update({ mollie_id: res.j.id }).eq("id", row.id);
   return { number, token, provider, checkoutUrl: res.j?._links?.checkout?.href, total: q.total };
+}
+// payment methods switched on in Mollie, as the checkout's own keys (Google Pay sits on Mollie's card page); cached 10 minutes per country
+const MKEY: Record<string, string[]> = { creditcard: ["card", "googlepay"], applepay: ["applepay"], ideal: ["ideal"], bancontact: ["bancontact"], kbc: ["kbc"], paypal: ["paypal"], banktransfer: ["transfer"],
+  klarna: ["klarna"], klarnapaylater: ["klarna"], klarnapaynow: ["klarna"], klarnasliceit: ["klarna"], eps: ["eps"], mobilepay: ["mobilepay"], trustly: ["trustly"], twint: ["twint"], blik: ["blik"], przelewy24: ["p24"], satispay: ["satispay"] };
+const METHODS: Record<string, { at: number; v: string[] }> = {};
+async function activeMethods(country: string) {
+  const c = /^[A-Z]{2}$/.test(country) ? country : "BE";
+  if (METHODS[c] && Date.now() - METHODS[c].at < 600000) return METHODS[c].v;
+  if (!MOLLIE) return ["card"];
+  const r = await mollie(`/methods?billingCountry=${c}&includeWallets=applepay&sequenceType=oneoff`);
+  if (!r.ok) throw new Error("mollie methods " + r.status);
+  const v = [...new Set(((r.j?._embedded?.methods || []) as any[]).flatMap((m) => MKEY[m.id] || []))];
+  METHODS[c] = { at: Date.now(), v }; return v;
 }
 const MSTATUS: Record<string, string> = { paid: "paid", authorized: "paid", open: "open", pending: "pending", failed: "failed", canceled: "canceled", expired: "expired" };
 async function syncMollie(o: any) {
@@ -779,13 +792,19 @@ async function reminderRun() {
   const now = Date.now(), h = 3600e3;
   const { data: rows } = await db.from("evck_orders").select("id,number,token,email,lang,created_at,status,items,customer").eq("reminder_optin", true).is("reminder_sent_at", null).is("reminder_unsub_at", null)
     .in("status", ["open", "pending", "canceled", "expired", "failed"]).lt("created_at", new Date(now - 3 * h).toISOString()).gt("created_at", new Date(now - 7 * 24 * h).toISOString());
-  const due: any[] = [];
+  // one reminder per customer: only for the latest attempt of an e-mail address; older attempts of the same address are closed
+  // without a mail, and nothing is sent when the customer has paid or started a newer order since
+  const due: any[] = [], skip: string[] = [];
   for (const o of rows || []) {
-    const { count } = await db.from("evck_orders").select("id", { count: "exact", head: true }).eq("email", o.email).eq("status", "paid").gt("created_at", o.created_at);
-    if (!count) due.push(o);
+    const { count } = await db.from("evck_orders").select("id", { count: "exact", head: true }).eq("email", o.email).gt("created_at", o.created_at);
+    if (count) skip.push(o.id); else due.push(o);
   }
+  for (const id of skip) { await db.from("evck_orders").update({ reminder_sent_at: new Date().toISOString() }).eq("id", id); await addEvent(id, { mail: "reminder", skipped: "newer_attempt" }); }
   let sent = 0;
   if (MAIL_ON) for (const o of due) {
+    const { data: prev } = await db.from("evck_orders").select("events").eq("email", o.email).neq("id", o.id).gt("reminder_sent_at", new Date(now - 7 * 24 * h).toISOString());
+    const had = (prev || []).some((x: any) => (x.events || []).some((e: any) => e.mail === "reminder" && e.mail_id));
+    if (had) { await db.from("evck_orders").update({ reminder_sent_at: new Date().toISOString() }).eq("id", o.id); await addEvent(o.id, { mail: "reminder", skipped: "already_reminded" }); continue; }
     try { const r = await sendMail({ ...reminderMail(o), bcc: MG.bcc || undefined }); if (r.sent) { sent++; await db.from("evck_orders").update({ reminder_sent_at: new Date().toISOString() }).eq("id", o.id); await addEvent(o.id, { mail: "reminder", mail_id: r.id }); } }
     catch (e) { await addEvent(o.id, { mail_error: String((e as Error).message).slice(0, 300) }); }
   }
@@ -855,6 +874,7 @@ Deno.serve(async (req) => {
       if (!(await cronOk(req))) return json(req, { error: "not_found" }, 404);
       return json(req, await docsSync());
     }
+    if (req.method === "GET" && path === "/methods") return json(req, { methods: await activeMethods(str(url.searchParams.get("country"), 2).toUpperCase()) });
     if (req.method === "GET" && path === "/resume") return json(req, await resumeOf(str(url.searchParams.get("o"), 60)));
     // e-mail previews and test sends, for the team only (header x-cron-key): {token, kind:"confirmation"|"reminder", to?}
     if (req.method === "POST" && (path === "/mail-preview" || path === "/mail-test")) {

@@ -16,9 +16,16 @@ const EU=new Set(["BE","NL","FR","DE","AT","LU","DK","ES","PT","IE","SE","HU","L
 const SHIP={BE:{home:8.80,pickup:6.76},NL:{home:11.52,pickup:8.82},FR:{home:15.74,pickup:13.38},DE:{home:10.87,pickup:9.18},LU:{home:9.56,pickup:null,tbc:1},AT:{home:21.10,pickup:null},DK:{home:24.07,pickup:null},ES:{home:26.61,pickup:null},PT:{home:26.32,pickup:null},IE:{home:24.52,pickup:null},SE:{home:26.10,pickup:null},HU:{home:null,pickup:13.40},LT:{home:null,pickup:16.02},IT:{home:24.50,pickup:null,tbc:1},PL:{home:22.00,pickup:null,tbc:1},FI:{home:27.50,pickup:null,tbc:1},CZ:{home:20.00,pickup:null,tbc:1},SK:{home:20.00,pickup:null,tbc:1},GB:{home:20.11,pickup:null},CH:{home:30.26,pickup:null,tbc:1},BG:{home:27.50,pickup:null,tbc:1},HR:{home:27.50,pickup:null,tbc:1},CY:{home:27.50,pickup:null,tbc:1},EE:{home:27.50,pickup:null,tbc:1},GR:{home:27.50,pickup:null,tbc:1},LV:{home:27.50,pickup:null,tbc:1},MT:{home:27.50,pickup:null,tbc:1},RO:{home:27.50,pickup:null,tbc:1},SI:{home:27.50,pickup:null,tbc:1}};
 const FREE_SHIP={countries:new Set(["BE","NL","FR","DE","LU"]),over:300};
 const CARRIER=c=>(c==="NO"?"PostNL":c==="AU"?"FedEx":"DPD");
+// Only the payment methods that are switched on in Mollie are offered. The shop service asks Mollie per country (cached);
+// until that answer is in, the methods known to be active are shown. A method switched on later in Mollie appears by itself.
+const PAY_KNOWN=new Set(["card","applepay","googlepay","bancontact","kbc","ideal"]); const PAY_ON={};
+function payLoad(c){ if(!c||PAY_ON[c]!==undefined)return; PAY_ON[c]=null;
+  fetch(SHOP_API+"/methods?country="+encodeURIComponent(c),{cache:"no-store"}).then(r=>r.json()).then(j=>{ if(Array.isArray(j.methods))PAY_ON[c]=new Set(j.methods); else delete PAY_ON[c]; }).catch(()=>{ delete PAY_ON[c]; }); }
+setTimeout(()=>{try{if(!window.__PRERENDER)payLoad(S.country);}catch(e){}},1200);
+function payFilter(list){ payLoad(S.country); const on=PAY_ON[S.country]||PAY_KNOWN; const out=list.filter(k=>on.has(k)); return out.length?out:["card"]; }
 const PAY_BASE=["card","applepay","googlepay","paypal","transfer"];
-const PAY_EXTRA={BE:["bancontact","klarna"],NL:["ideal","klarna"],DE:["klarna"],AT:["eps","klarna"],FR:["klarna"],DK:["mobilepay"],FI:["mobilepay"],SE:["trustly","klarna"],CH:["twint"],PL:["blik","p24"],IT:["satispay"]};
-const PAY_NAME={card:"Visa · Mastercard · CB",applepay:"Apple Pay",googlepay:"Google Pay",paypal:"PayPal",transfer:{en:"Bank transfer",nl:"Overschrijving",fr:"Virement"},bancontact:"Bancontact",ideal:"iDEAL",klarna:"Klarna",eps:"EPS",mobilepay:"MobilePay",trustly:"Trustly",twint:"TWINT",blik:"BLIK",p24:"Przelewy24",satispay:"Satispay",invoice:{en:"Invoice, 30 days",nl:"Factuur, 30 dagen",fr:"Facture, 30 jours"}};
+const PAY_EXTRA={BE:["bancontact","kbc","klarna"],NL:["ideal","klarna"],DE:["klarna"],AT:["eps","klarna"],FR:["klarna"],DK:["mobilepay"],FI:["mobilepay"],SE:["trustly","klarna"],CH:["twint"],PL:["blik","p24"],IT:["satispay"]};
+const PAY_NAME={kbc:"KBC/CBC",card:"Visa · Mastercard · CB",applepay:"Apple Pay",googlepay:"Google Pay",paypal:"PayPal",transfer:{en:"Bank transfer",nl:"Overschrijving",fr:"Virement"},bancontact:"Bancontact",ideal:"iDEAL",klarna:"Klarna",eps:"EPS",mobilepay:"MobilePay",trustly:"Trustly",twint:"TWINT",blik:"BLIK",p24:"Przelewy24",satispay:"Satispay",invoice:{en:"Invoice, 30 days",nl:"Factuur, 30 dagen",fr:"Facture, 30 jours"}};
 const VATRE={BE:/^BE[01]\d{9}$/,NL:/^NL\d{9}B\d{2}$/,FR:/^FR[0-9A-Z]{2}\d{9}$/,DE:/^DE\d{9}$/,AT:/^ATU\d{8}$/,LU:/^LU\d{8}$/,DK:/^DK\d{8}$/,ES:/^ES[0-9A-Z]\d{7}[0-9A-Z]$/,PT:/^PT\d{9}$/,IE:/^IE(\d{7}[A-W][A-I]?|\d[A-Z0-9+*]\d{5}[A-W])$/,SE:/^SE\d{12}$/,HU:/^HU\d{8}$/,LT:/^LT(\d{9}|\d{12})$/,IT:/^IT\d{11}$/,PL:/^PL\d{10}$/,FI:/^FI\d{8}$/,CZ:/^CZ\d{8,10}$/,SK:/^SK\d{10}$/,BG:/^BG\d{9,10}$/,HR:/^HR\d{11}$/,CY:/^CY\d{8}[A-Z]$/,EE:/^EE\d{9}$/,GR:/^EL\d{9}$/,LV:/^LV\d{11}$/,MT:/^MT\d{8}$/,RO:/^RO\d{2,10}$/,SI:/^SI\d{8}$/};
 // Cable finder: every choice lands on a real shop product and one of its real length variants
 const FAM={cable:{tesla:{"22":60,"7.4":96},type2:{"22":98,"7.4":99},type1:{"7.4":103},type3:{"7.4":105}},pigtail:{tesla:{"22":115,"7.4":116},type2:{"22":118,"7.4":119}}};
@@ -295,7 +302,7 @@ function renderChrome(){
   <div><h4>${t("foot_shop")}</h4>${GROUPS.map(g=>`<a href="#cat-${g}">${t("g_"+g)}</a>`).join("")}<a href="#finder">${t("nav_finder")}</a></div>
   <div><h4>${t("foot_help")}</h4><a href="#support">${t("nav_support")}</a><a href="#terms">${t("terms_l")}</a><a href="#bterms">${t("bterms_l")}</a><a href="#privacy">${t("privacy")}</a><a href="#cookies" data-act="cookies">${t("ck_settings")}</a></div>
   <div><h4>${t("contact")}</h4><p style="margin:0">${CO.name} · ${CO.legal}<br>${CO.street}, ${CO.zip} ${CO.city}, ${esc(cname("BE"))}<br>${t("vat")}: ${CO.vat}<br>${CO.email}</p></div>`;
-  $("footFine").innerHTML=`<span>© EVChargeking · ${t("group").replace(/<\/?b>/g,"")} · <a href="https://belinus.com">belinus.com</a></span><span>${["card","applepay","paypal","bancontact","ideal","klarna"].map(k=>L(PAY_NAME[k])).join(" · ")}</span>`;
+  $("footFine").innerHTML=`<span>© EVChargeking · ${t("group").replace(/<\/?b>/g,"")} · <a href="https://belinus.com">belinus.com</a></span><span>${["card","applepay","googlepay","bancontact","ideal"].map(k=>L(PAY_NAME[k])).join(" · ")}</span>`;
 }
 
 /* ============ CARDS ============ */
@@ -475,7 +482,7 @@ function renderCheckout(){
   if(!S.cart.length){w.innerHTML=`<div class="wrap"><div class="empty">${t("d_empty")} <a href="#shop">${t("d_cont")}</a></div></div>`;return;}
   const rates=SHIP[S.country]||{}; if(rates[S.co.deliv]==null)S.co.deliv=rates.home!=null?"home":"pickup";
   if(S.co.point&&S.co.point.country!==S.country)S.co.point=null;
-  const pays=[...PAY_BASE,...(PAY_EXTRA[S.country]||[]),...(S.buyer==="company"?["invoice"]:[])]; if(!pays.includes(S.co.pay))S.co.pay=pays[0];
+  const pays=payFilter([...PAY_BASE,...(PAY_EXTRA[S.country]||[]),...(S.buyer==="company"?["invoice"]:[])]); if(!pays.includes(S.co.pay))S.co.pay=pays[0];
   const isC=S.buyer==="company", exVat={BE:"BE0123456789",NL:"NL123456789B01",FR:"FRXX123456789",DE:"DE123456789",AT:"ATU12345678"}[S.country]||(S.country+"…");
   w.innerHTML=`<div class="wrap"><div class="co"><form id="coForm" novalidate>
    <div style="padding-bottom:14px"><div class="eyebrow">${t("co_t")}</div><h1 style="font-size:clamp(1.8rem,4vw,2.5rem);margin-top:6px">${t("co_t")}</h1><p class="note" id="coMode" hidden>${t("demo")}</p></div>
