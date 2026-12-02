@@ -1,2 +1,6 @@
 User-agent: *
-Disallow: /
+Allow: /
+Disallow: /*/checkout/
+Disallow: /*/order-confirmed/
+Disallow: /admin/
+Sitemap: https://evchargeking.com/sitemap.xml
