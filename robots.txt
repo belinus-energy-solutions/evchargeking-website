@@ -3,4 +3,4 @@ Allow: /
 Disallow: /*/checkout/
 Disallow: /*/order-confirmed/
 Disallow: /admin/
-Sitemap: https://evchargeking.com/sitemap.xml
+Sitemap: https://www.evchargeking.com/sitemap.xml

@@ -15,14 +15,14 @@ from playwright.async_api import async_playwright
 # --live, or the marker file _src/app/LIVE (written by the go-live workflow once evchargeking.com points at Bunny)
 LIVE = "--live" in sys.argv or (Path(__file__).resolve().parent / "LIVE").exists()
 # Addresses in the pages (canonical, share images) must point at where the site really is.
-SITE = "https://evchargeking.com" if LIVE else "https://evchargeking-website.b-cdn.net"
+SITE = "https://www.evchargeking.com" if LIVE else "https://evchargeking-website.b-cdn.net"
 # Google Tag Manager container of the live shop (holds Analytics, Ads, Meta and LinkedIn tags). Go-live build only.
 GTM_ID = "GTM-5G8H3GLB"
 # Google Search Console: paste the "HTML tag" verification code here before go-live (optional if verified through DNS).
 GSC_TOKEN = ""
 LOCALE = {"nl": "nl_BE", "fr": "fr_BE", "en": "en_GB", "de": "de_DE", "es": "es_ES", "it": "it_IT", "pt": "pt_PT"}
-ORG = {"@type": "OnlineStore", "@id": "https://evchargeking.com/#org", "name": "EVChargeking", "legalName": "Some BV", "url": "https://evchargeking.com",
-       "logo": "https://evchargeking.com/share/logo.png", "email": "service@evchargeking.com", "vatID": "BE0829249337",
+ORG = {"@type": "OnlineStore", "@id": "https://www.evchargeking.com/#org", "name": "EVChargeking", "legalName": "Some BV", "url": "https://www.evchargeking.com",
+       "logo": "https://www.evchargeking.com/share/logo.png", "email": "service@evchargeking.com", "vatID": "BE0829249337",
        "address": {"@type": "PostalAddress", "streetAddress": "Probastraat 21", "postalCode": "2235", "addressLocality": "Westmeerbeek", "addressCountry": "BE"},
        "sameAs": ["https://www.facebook.com/evchargeking", "https://x.com/EVChargeKing", "https://www.linkedin.com/company/evchargeking", "https://www.youtube.com/@EVChargeking/videos"],
        "parentOrganization": {"@type": "Organization", "name": "Belinus", "url": "https://belinus.com"}}
