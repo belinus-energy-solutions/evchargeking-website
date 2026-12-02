@@ -652,3 +652,6 @@ label.f input.bad{border-color:var(--bad)!important;box-shadow:0 0 0 3px color-m
 .sharerow .sl{margin:0}
 @media (max-width:480px){.sharerow{flex-direction:column;align-items:stretch}.sharerow .likebtn{justify-content:center}.sharerow .shr{flex-direction:column;align-items:flex-start;gap:8px}.sharerow .shi{gap:5px}.social a,.sharerow a,.sharerow button:not(.likebtn){width:40px;height:40px}}
 @media (max-width:360px){.social a,.sharerow a,.sharerow button:not(.likebtn){width:34px;height:34px}}
+/* The Tag Manager container still carries the Cookie-Script tag from the old Odoo site. Consent is asked by this site's own banner
+   (and passed on to Tag Manager), so Cookie-Script's banner and floating "cookie settings" button are kept out of sight. */
+#cookiescript_injected,#cookiescript_injected_wrapper,#cookiescript_badge,#cookiescript_injected_fsd,.cookiescript_fullscreen,#cookiescript_wrapper{display:none!important;visibility:hidden!important;pointer-events:none!important}
