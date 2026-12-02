@@ -202,7 +202,7 @@ def head(meta, paths, lang, allpaths):
             {"@type": "ListItem", "position": i + 1, "url": SITE + allpaths[r][lang]} for i, r in enumerate(meta["list"])]}))
     if LIVE: h.append(f'<script>window.EV_TAGS={{gtm:"{GTM_ID}"}};</script>')
     # theme before first paint, so light-theme visitors see no dark flash
-    h.append('<script>try{var s=JSON.parse(localStorage.getItem("evck-shop-v3")||"{}");document.documentElement.setAttribute("data-theme",s.theme==="light"?"light":"dark")}catch(e){}</script>')
+    h.append('<script>try{var s=JSON.parse(localStorage.getItem("evck-shop-v3")||"{}");document.documentElement.setAttribute("data-theme",s.theme==="dark"?"dark":"light")}catch(e){}</script>')
     return "\n".join(h)
 
 async def main():

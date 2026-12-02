@@ -29,9 +29,9 @@ U:ck_save§Salva la mia scelta
 U:ck_settings§Impostazioni dei cookie
 U:ck_always§sempre attivi
 U:ck_nec§Necessari
-U:ck_nec_d§Carrello, pagamento, lingua, paese e questa scelta.
+U:ck_nec_d§Carrello, pagamento, lingua, paese, la visualizzazione chiara o scura scelta e questa scelta.
 U:ck_pref§Preferenze
-U:ck_pref_d§Ricorda i prodotti visti di recente e il tema scelto.
+U:ck_pref_d§Ricorda i prodotti visti di recente.
 U:ck_stat§Statistiche
 U:ck_stat_d§Statistiche di visita con Google Analytics, per capire come viene usato il negozio e migliorarlo.
 U:ck_mkt§Marketing

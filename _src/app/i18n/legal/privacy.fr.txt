@@ -52,8 +52,8 @@ Nous adaptons cette politique lorsque nos traitements changent. La date en haut 
 Les cookies sont de petits fichiers qu’un site enregistre sur votre appareil. Nous utilisons aussi le stockage local de votre navigateur ; dans cette politique, nous appelons les deux « cookies ».
 Lors de votre première visite, nous demandons votre consentement. Vous pouvez tout accepter, tout refuser ou choisir par catégorie ; refuser est aussi simple qu’accepter. Avant votre choix, nous ne plaçons que des cookies nécessaires, et les statistiques et la publicité chez Google sont réglées sur « refusé » (Google Consent Mode). Vous pouvez modifier votre choix à tout moment via « Paramètres des cookies » en bas de chaque page. Nous vous redemandons votre choix après 6 mois.
 evck-consent (evchargeking.com) | Nécessaire · mémorise votre choix de cookies · 6 mois |
-evck-shop-v3 (evchargeking.com) | Nécessaire · panier, langue, pays et type d’acheteur · jusqu’à ce que vous l’effaciez |
-evck-shop-v3, favoris et thème | Préférences · favoris et thème clair ou sombre entre les visites · jusqu’à ce que vous l’effaciez |
+evck-shop-v3 (evchargeking.com) | Nécessaire · panier, langue, pays, type d’acheteur et l’affichage clair ou sombre que vous choisissez · jusqu’à ce que vous l’effaciez |
+evck-shop-v3, favoris | Préférences · favoris entre les visites · jusqu’à ce que vous l’effaciez |
 evck-lang, evck-order, evck-pref (evchargeking.com) | Nécessaire · langue, commande en cours et préférences pendant cette visite · jusqu’à la fermeture du navigateur |
 evck-pur-[numéro] (evchargeking.com) | Statistiques · évite de compter un achat deux fois · jusqu’à ce que vous l’effaciez |
 _ga, _ga_K46SDPFDP7 (Google Analytics) | Statistiques · mesurer les visites et l’utilisation de la boutique · 2 ans |

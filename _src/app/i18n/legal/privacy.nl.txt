@@ -52,8 +52,8 @@ Wij passen dit beleid aan wanneer onze verwerking verandert. De datum bovenaan t
 Cookies zijn kleine bestanden die een website op uw toestel bewaart. Wij gebruiken ook de lokale opslag van uw browser; in dit beleid noemen we beide "cookies".
 Bij uw eerste bezoek vragen wij uw toestemming. U kan alles aanvaarden, alles weigeren of per categorie kiezen; weigeren is even eenvoudig als aanvaarden. Vóór u kiest, plaatsen wij alleen noodzakelijke cookies, en staan statistieken en advertenties bij Google op "geweigerd" (Google Consent Mode). U kan uw keuze altijd wijzigen via "Cookie-instellingen" onderaan elke pagina. Wij vragen uw keuze opnieuw na 6 maanden.
 evck-consent (evchargeking.com) | Noodzakelijk · uw cookiekeuze onthouden · 6 maanden |
-evck-shop-v3 (evchargeking.com) | Noodzakelijk · winkelmand, taal, land en type koper · tot u ze wist |
-evck-shop-v3, deel favorieten en thema | Voorkeuren · favorieten en licht of donker thema tussen bezoeken · tot u ze wist |
+evck-shop-v3 (evchargeking.com) | Noodzakelijk · winkelmand, taal, land, type koper en de lichte of donkere weergave die u kiest · tot u ze wist |
+evck-shop-v3, deel favorieten | Voorkeuren · favorieten tussen bezoeken · tot u ze wist |
 evck-lang, evck-order, evck-pref (evchargeking.com) | Noodzakelijk · taal, lopende bestelling en voorkeuren tijdens dit bezoek · tot u de browser sluit |
 evck-pur-[nummer] (evchargeking.com) | Statistieken · voorkomen dat een aankoop dubbel geteld wordt · tot u ze wist |
 _ga, _ga_K46SDPFDP7 (Google Analytics) | Statistieken · bezoeken en gebruik van de shop meten · 2 jaar |

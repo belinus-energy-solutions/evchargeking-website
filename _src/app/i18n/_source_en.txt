@@ -48,9 +48,9 @@ U:ck_save§Save my choice
 U:ck_settings§Cookie settings
 U:ck_always§always on
 U:ck_nec§Necessary
-U:ck_nec_d§Cart, checkout, language, country and this choice.
+U:ck_nec_d§Cart, checkout, language, country, the light or dark layout you pick and this choice.
 U:ck_pref§Preferences
-U:ck_pref_d§Remembers recently viewed products and your theme across visits.
+U:ck_pref_d§Remembers recently viewed products across visits.
 U:ck_stat§Statistics
 U:ck_stat_d§Visit statistics with Google Analytics, to see how the shop is used and improve it.
 U:ck_mkt§Marketing

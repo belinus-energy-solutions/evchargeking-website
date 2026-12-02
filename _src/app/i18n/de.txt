@@ -29,9 +29,9 @@ U:ck_save§Auswahl speichern
 U:ck_settings§Cookie-Einstellungen
 U:ck_always§immer aktiv
 U:ck_nec§Notwendig
-U:ck_nec_d§Warenkorb, Kasse, Sprache, Land und diese Auswahl.
+U:ck_nec_d§Warenkorb, Kasse, Sprache, Land, die gewählte helle oder dunkle Ansicht und diese Auswahl.
 U:ck_pref§Präferenzen
-U:ck_pref_d§Merkt sich zuletzt angesehene Produkte und Ihr Design.
+U:ck_pref_d§Merkt sich zuletzt angesehene Produkte.
 U:ck_stat§Statistik
 U:ck_stat_d§Besuchsstatistik mit Google Analytics, um zu sehen, wie der Shop genutzt wird, und ihn zu verbessern.
 U:ck_mkt§Marketing

@@ -52,8 +52,8 @@ We update this policy when our processing changes. The date at the top shows the
 Cookies are small files that a website stores on your device. We also use your browser's local storage; in this policy we call both "cookies".
 On your first visit we ask for your consent. You can accept all, refuse all or choose per category; refusing is as easy as accepting. Before you choose, we only set necessary cookies, and statistics and advertising at Google are set to "denied" (Google Consent Mode). You can change your choice at any time through "Cookie settings" at the bottom of every page. We ask again after 6 months.
 evck-consent (evchargeking.com) | Necessary · remembers your cookie choice · 6 months |
-evck-shop-v3 (evchargeking.com) | Necessary · basket, language, country and buyer type · until you delete it |
-evck-shop-v3, favourites and theme | Preferences · favourites and light or dark theme between visits · until you delete it |
+evck-shop-v3 (evchargeking.com) | Necessary · basket, language, country, buyer type and the light or dark layout you pick · until you delete it |
+evck-shop-v3, favourites | Preferences · favourites between visits · until you delete it |
 evck-lang, evck-order, evck-pref (evchargeking.com) | Necessary · language, current order and preferences during this visit · until you close the browser |
 evck-pur-[number] (evchargeking.com) | Statistics · avoids counting a purchase twice · until you delete it |
 _ga, _ga_K46SDPFDP7 (Google Analytics) | Statistics · measure visits and use of the shop · 2 years |
