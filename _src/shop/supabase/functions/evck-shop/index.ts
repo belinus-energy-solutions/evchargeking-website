@@ -256,8 +256,8 @@ async function odooOrder(o: any) {
 
 // Mollie method -> Odoo payment.method code
 const OMETHOD: Record<string, string> = { creditcard: "card", bancontact: "bancontact", ideal: "ideal", paypal: "paypal", applepay: "apple_pay", googlepay: "google_pay", klarna: "klarna", klarnapaylater: "klarna", klarnasliceit: "klarna", banktransfer: "bank_transfer", kbc: "kbc_cbc", belfius: "belfius", eps: "eps", przelewy24: "p24", twint: "twint", trustly: "trustly", satispay: "satispay", mobilepay: "mobile_pay", blik: "blik" };
-// A payment.transaction in state "done" on the Odoo Mollie provider, linked to the order. Odoo's own scheduled post-processing
-// then books the payment on the provider's journal (Mollie journal) and shows the order as paid, exactly like the old webshop.
+// A payment.transaction in state "done" on the Odoo Mollie provider, linked to the order, plus the payment on the Mollie journal
+// (see odooBookPayment): the order shows as paid, exactly like the old webshop, without Odoo's own "Payment Done" e-mail.
 // skipPost = true (live test): the transaction is shown on the quotation, but Odoo books nothing and confirms nothing.
 async function odooPaidTx(o: any, so: number, partner: number, P: any, skipPost: boolean) {
   // Odoo lets only "Administration: Settings" users read payment.provider; the provider id is also on every earlier Mollie transaction
@@ -273,11 +273,34 @@ async function odooPaidTx(o: any, so: number, partner: number, P: any, skipPost:
   const [eur] = await odoo("res.currency", "search_read", [[["name", "=", "EUR"]]], { fields: ["id"], limit: 1 });
   const exists = await odoo("payment.transaction", "search_read", [[["provider_reference", "=", P.payment.mollie_id], ["provider_id", "=", prov.id]]], { fields: ["id"], limit: 1 });
   if (exists.length) return exists[0].id;
-  return await odoo("payment.transaction", "create", [{
+  // is_post_processed: Odoo's own post-processing would also e-mail the customer "Payment Done" (sale.mail_template_sale_payment_executed),
+  // next to the shop's own confirmation. So the shop marks the transaction as processed and books the payment itself, exactly as
+  // Odoo's post-processing does: an account.payment on the Mollie journal, linked to the transaction.
+  const tx = await odoo("payment.transaction", "create", [{
     provider_id: prov.id, payment_method_id: pm.id, reference: o.number, provider_reference: P.payment.mollie_id,
     amount: P.payment.amount, currency_id: eur.id, partner_id: partner, operation: "online_redirect",
-    sale_order_ids: [[6, 0, [so]]], state: "done", is_post_processed: skipPost,
+    sale_order_ids: [[6, 0, [so]]], state: "done", is_post_processed: true,
   }]);
+  if (!skipPost) {
+    try { await odooBookPayment(o, tx, prov.id, partner, P, eur.id); }
+    catch (e) { await addEvent(o.id, { odoo_payment_error: String((e as Error).message).slice(0, 300) }); }
+  }
+  return tx;
+}
+
+// the Mollie journal and its payment method line, taken from the last payment Odoo itself booked for a Mollie transaction
+async function odooBookPayment(o: any, tx: number, provId: number, partner: number, P: any, eurId: number) {
+  const [prev] = await odoo("account.payment", "search_read", [[["payment_transaction_id.provider_id", "=", provId], ["state", "=", "posted"]]], { fields: ["journal_id", "payment_method_line_id"], order: "id desc", limit: 1 });
+  const journal = prev?.journal_id?.[0] || 20, line = prev?.payment_method_line_id?.[0] || 25;
+  const [pt] = await odoo("res.partner", "read", [[partner]], { fields: ["commercial_partner_id", "name"] });
+  const pay = await odoo("account.payment", "create", [{
+    payment_type: "inbound", partner_type: "customer", partner_id: pt?.commercial_partner_id?.[0] || partner, amount: P.payment.amount, currency_id: eurId,
+    journal_id: journal, payment_method_line_id: line, payment_transaction_id: tx, ref: `${o.number} - ${pt?.name || ""} - ${P.payment.mollie_id}`,
+  }]);
+  await odoo("account.payment", "action_post", [[pay]]);
+  try { await odoo("payment.transaction", "write", [[tx], { payment_id: pay }]); } catch (_) { /* the payment already carries the transaction */ }
+  await addEvent(o.id, { odoo_payment: pay });
+  return pay;
 }
 
 // book the Mollie payment on an order that is already in Odoo (when the first attempt failed); never twice
