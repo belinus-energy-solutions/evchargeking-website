@@ -28,3 +28,16 @@ jobs:
             echo "$u -> $r"
           done
 
+      - name: Live site over HTTPS (after the switch)
+        run: |
+          for u in https://evchargeking.com/ https://www.evchargeking.com/ https://www.evchargeking.com/nl/ https://www.evchargeking.com/fr/shop/ https://www.evchargeking.com/nl/p/etappro-11-176/ https://www.evchargeking.com/nl/support/ https://www.evchargeking.com/admin/ https://www.evchargeking.com/robots.txt https://www.evchargeking.com/sitemap.xml http://www.evchargeking.com/nl/ https://www.evchargeking.com/shop/etappro-11-176 "https://www.evchargeking.com/my/orders" https://www.evchargeking.com/helpdesk/customer-care-1 https://www.evchargeking.com/bestaat-niet/; do
+            r=$(curl -s -o /tmp/b -w "%{http_code} %{redirect_url} %{size_download}B %{time_total}s" "$u"); echo "$u -> $r"
+          done
+          echo "--- robots"; curl -s https://www.evchargeking.com/robots.txt | head -5
+          echo "--- noindex on home?"; curl -s https://www.evchargeking.com/nl/ | grep -io '<meta name="robots"[^>]*>' | head -1 || true
+          echo "--- canonical"; curl -s https://www.evchargeking.com/nl/ | grep -io '<link rel="canonical"[^>]*>' | head -1 || true
+          for h in www.evchargeking.com evchargeking.com old.evchargeking.com; do echo "--- cert $h"; echo | timeout 10 openssl s_client -connect $h:443 -servername $h 2>/dev/null | openssl x509 -noout -subject -issuer -enddate 2>/dev/null || echo "no cert"; done
+          echo "--- shop api"; curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "content-type: application/json" -H "origin: https://www.evchargeking.com" -d '{}' https://cbykdhbqfgjzodldavvy.supabase.co/functions/v1/evck-shop/health
+          curl -s -I -X OPTIONS -H "origin: https://www.evchargeking.com" -H "access-control-request-method: POST" https://cbykdhbqfgjzodldavvy.supabase.co/functions/v1/evck-shop/checkout | grep -i "access-control-allow-origin" || echo "no CORS header"
+          echo "--- old site"; curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" --max-time 15 http://old.evchargeking.com/ || echo "old unreachable"
+          echo "--- Odoo"; curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" https://evck.odoo.com/web/login
