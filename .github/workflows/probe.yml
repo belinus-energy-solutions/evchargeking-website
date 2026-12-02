@@ -1,0 +1,11 @@
+name: probe (read-only checks of third-party scripts)
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s "https://www.googletagmanager.com/gtm.js?id=GTM-5G8H3GLB" -o gtm.js; wc -c gtm.js
+          echo "--- domains"; grep -oE 'https?:\\?/\\?/[a-zA-Z0-9.-]+\.[a-z]{2,}' gtm.js | sed 's#\\##g' | sort | uniq -c | sort -rn | head -40
+          echo "--- ids"; grep -oE '"(AW|G|UA|GT|DC)-[A-Z0-9-]+"' gtm.js | sort -u | head; grep -oE 'fbq\(|connect\.facebook|hotjar|clarity|cookie-script|cookiebot|cookieyes|complianz|tiktok|linkedin|pinterest' gtm.js | sort | uniq -c
+          echo "--- cookie-script context"; grep -oE '.{0,120}cookie-script.{0,200}' gtm.js | head -5
