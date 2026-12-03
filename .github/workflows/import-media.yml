@@ -1,0 +1,39 @@
+name: import product photos from Odoo (one-off, manual)
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow requests
+      - name: Download the extra product photos of the Odoo website (public image URLs) as webp
+        run: |
+          python3 - <<'PY'
+          import io, json, requests, pathlib
+          from PIL import Image
+          # Odoo product.image ids per product template, in the order the Odoo website shows them
+          M = {199:[120,121,122],176:[96,125,124,126,127,128,152],35:[131],130:[84,129,130],46:[70,71],134:[86],160:[139,140,141],
+               51:[136,137,138,149,150,151,153],118:[67,68],38:[132],101:[33,34,35],60:[16,17,18],96:[13,14,15],115:[54],116:[55],
+               122:[81,82,83],103:[36,37],83:[142,143,144,145],98:[28,29],99:[30,31,32],110:[49,50],105:[41],87:[146,147,148]}
+          out = pathlib.Path("_src/media"); out.mkdir(parents=True, exist_ok=True); rep = {}
+          for pid, ids in M.items():
+              rep[pid] = []
+              for n, i in enumerate(ids, 1):
+                  r = requests.get(f"https://evck.odoo.com/web/image/product.image/{i}/image_1920", timeout=60)
+                  ct = r.headers.get("content-type", "")
+                  if r.status_code != 200 or not ct.startswith("image"):
+                      rep[pid].append({"id": i, "error": f"{r.status_code} {ct}"}); continue
+                  im = Image.open(io.BytesIO(r.content)); im.load()
+                  if im.mode not in ("RGB", "RGBA"): im = im.convert("RGBA" if "transparency" in im.info else "RGB")
+                  im.thumbnail((1200, 1200), Image.LANCZOS)
+                  f = out / f"{pid}_x{n}.webp"; im.save(f, "WEBP", quality=84, method=6)
+                  rep[pid].append({"id": i, "file": f.name, "size": im.size, "bytes": f.stat().st_size})
+          (out / "report.json").write_text(json.dumps(rep, indent=1))
+          print(json.dumps(rep, indent=1))
+          PY
+      - name: Commit
+        run: |
+          git config user.name "Claude"; git config user.email "noreply@anthropic.com"
+          git add _src/media && git commit -m "Import extra product photos from the Odoo website (staging folder _src/media)" && git push || echo "nothing to commit"
