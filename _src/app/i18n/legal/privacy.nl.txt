@@ -26,7 +26,7 @@ Odoo SA | Bestel-, voorraad- en boekhoudsoftware · EU (België) |
 Supabase | Hosting van de afrekenmodule en het serviceportaal · EU (Frankfurt) |
 BunnyWay d.o.o. (Bunny.net) | Hosting van de website · EU (Slovenië) |
 Mailgun (Sinch) | E-mails over uw bestelling · EU-regio |
-Google Ireland Ltd | E-mail van EVChargeking; met toestemming Google Analytics en Google Ads · EU, doorgifte naar de VS mogelijk |
+Google Ireland Ltd | E-mail van EVChargeking; met toestemming Google Analytics en Google Ads; YouTube-video’s die u zelf afspeelt · EU, doorgifte naar de VS mogelijk |
 Meta Platforms Ireland Ltd | Met toestemming: advertenties op Facebook en Instagram · EU, doorgifte naar de VS mogelijk |
 LinkedIn Ireland | Met toestemming: advertenties op LinkedIn · EU, doorgifte naar de VS mogelijk |
 Onze boekhouder | Boekhouding en fiscale aangiftes · België |
@@ -60,5 +60,5 @@ _ga, _ga_K46SDPFDP7 (Google Analytics) | Statistieken · bezoeken en gebruik van
 _gcl_au, IDE, test_cookie (Google Ads) | Marketing · advertenties meten en tonen · 3 tot 13 maanden |
 _fbp, fr (Meta) | Marketing · advertenties op Facebook en Instagram meten en tonen · 3 maanden |
 li_sugr, bcookie, lidc, UserMatchHistory, AnalyticsSyncHistory (LinkedIn) | Marketing · advertenties op LinkedIn meten en tonen · 1 dag tot 1 jaar |
-De bewaarduur van cookies van Google, Meta en LinkedIn wordt door die bedrijven bepaald en kan wijzigen; hun eigen beleid geldt daarvoor. Wanneer u een afhaalpunt kiest, laadt de kaart van Sendcloud; wanneer u betaalt, gaat u naar de betaalpagina van Mollie. Die diensten kunnen eigen noodzakelijke cookies gebruiken.
+De bewaarduur van cookies van Google, Meta en LinkedIn wordt door die bedrijven bepaald en kan wijzigen; hun eigen beleid geldt daarvoor. Wanneer u een afhaalpunt kiest, laadt de kaart van Sendcloud; wanneer u betaalt, gaat u naar de betaalpagina van Mollie. Wanneer u een productvideo afspeelt, laadt de speler van YouTube (youtube-nocookie.com); vóór u op afspelen drukt, wordt er niets van YouTube geladen. Die diensten kunnen eigen noodzakelijke cookies gebruiken.
 U kan cookies ook in uw browser bekijken en wissen; dan verdwijnen ook uw winkelmand en uw cookiekeuze.

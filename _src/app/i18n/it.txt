@@ -571,3 +571,5 @@ U:share_mail§Condividi via e-mail
 U:remind_ok§Facoltativo: inviatemi un solo promemoria via e-mail se non completo questo ordine. Posso annullare l’iscrizione in qualsiasi momento.
 U:legal_en§Per ora questa pagina è disponibile in inglese; la traduzione italiana seguirà.
 U:bterms_l§Condizioni per aziende
+U:vid_play§Riproduci il video
+U:vid_note§Il video viene riprodotto tramite YouTube; YouTube si carica solo quando premi play.

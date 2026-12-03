@@ -582,3 +582,5 @@ U:share_mail§Share by e-mail
 U:remind_ok§Optional: e-mail me one reminder if I don’t finish this order. I can unsubscribe at any time.
 U:legal_en§
 U:bterms_l§Terms for businesses
+U:vid_play§Play the video
+U:vid_note§The video plays from YouTube; YouTube only loads when you press play.

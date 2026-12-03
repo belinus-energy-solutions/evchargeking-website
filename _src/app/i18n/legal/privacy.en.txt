@@ -26,7 +26,7 @@ Odoo SA | Order, stock and accounting software · EU (Belgium) |
 Supabase | Hosting of the checkout and the service portal · EU (Frankfurt) |
 BunnyWay d.o.o. (Bunny.net) | Website hosting · EU (Slovenia) |
 Mailgun (Sinch) | E-mails about your order · EU region |
-Google Ireland Ltd | EVChargeking e-mail; with consent Google Analytics and Google Ads · EU, transfer to the US possible |
+Google Ireland Ltd | EVChargeking e-mail; with consent Google Analytics and Google Ads; YouTube videos you play yourself · EU, transfer to the US possible |
 Meta Platforms Ireland Ltd | With consent: ads on Facebook and Instagram · EU, transfer to the US possible |
 LinkedIn Ireland | With consent: ads on LinkedIn · EU, transfer to the US possible |
 Our accountant | Accounting and tax returns · Belgium |
@@ -60,5 +60,5 @@ _ga, _ga_K46SDPFDP7 (Google Analytics) | Statistics · measure visits and use of
 _gcl_au, IDE, test_cookie (Google Ads) | Marketing · measure and show ads · 3 to 13 months |
 _fbp, fr (Meta) | Marketing · measure and show ads on Facebook and Instagram · 3 months |
 li_sugr, bcookie, lidc, UserMatchHistory, AnalyticsSyncHistory (LinkedIn) | Marketing · measure and show ads on LinkedIn · 1 day to 1 year |
-The lifetime of Google, Meta and LinkedIn cookies is set by those companies and may change; their own policies apply. When you choose a pickup point, the Sendcloud map loads; when you pay, you go to Mollie's payment page. Those services may use their own necessary cookies.
+The lifetime of Google, Meta and LinkedIn cookies is set by those companies and may change; their own policies apply. When you choose a pickup point, the Sendcloud map loads; when you pay, you go to Mollie's payment page. When you play a product video, the YouTube player (youtube-nocookie.com) loads; nothing is loaded from YouTube before you press play. Those services may use their own necessary cookies.
 You can also view and delete cookies in your browser; your basket and cookie choice will then be lost too.

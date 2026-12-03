@@ -26,7 +26,7 @@ Odoo SA | Logiciel de commandes, de stock et de comptabilité · UE (Belgique) |
 Supabase | Hébergement du module de paiement et du portail de service · UE (Francfort) |
 BunnyWay d.o.o. (Bunny.net) | Hébergement du site · UE (Slovénie) |
 Mailgun (Sinch) | E-mails concernant votre commande · région UE |
-Google Ireland Ltd | E-mail d’EVChargeking ; avec consentement Google Analytics et Google Ads · UE, transfert vers les États-Unis possible |
+Google Ireland Ltd | E-mail d’EVChargeking ; avec consentement Google Analytics et Google Ads ; vidéos YouTube que vous lancez vous-même · UE, transfert vers les États-Unis possible |
 Meta Platforms Ireland Ltd | Avec consentement : publicités sur Facebook et Instagram · UE, transfert vers les États-Unis possible |
 LinkedIn Ireland | Avec consentement : publicités sur LinkedIn · UE, transfert vers les États-Unis possible |
 Notre comptable | Comptabilité et déclarations fiscales · Belgique |
@@ -60,5 +60,5 @@ _ga, _ga_K46SDPFDP7 (Google Analytics) | Statistiques · mesurer les visites et 
 _gcl_au, IDE, test_cookie (Google Ads) | Marketing · mesurer et afficher des publicités · 3 à 13 mois |
 _fbp, fr (Meta) | Marketing · mesurer et afficher des publicités sur Facebook et Instagram · 3 mois |
 li_sugr, bcookie, lidc, UserMatchHistory, AnalyticsSyncHistory (LinkedIn) | Marketing · mesurer et afficher des publicités sur LinkedIn · 1 jour à 1 an |
-La durée des cookies de Google, Meta et LinkedIn est fixée par ces sociétés et peut changer ; leurs propres politiques s’appliquent. Lorsque vous choisissez un point relais, la carte de Sendcloud se charge ; lorsque vous payez, vous passez par la page de paiement de Mollie. Ces services peuvent utiliser leurs propres cookies nécessaires.
+La durée des cookies de Google, Meta et LinkedIn est fixée par ces sociétés et peut changer ; leurs propres politiques s’appliquent. Lorsque vous choisissez un point relais, la carte de Sendcloud se charge ; lorsque vous payez, vous passez par la page de paiement de Mollie. Lorsque vous lancez une vidéo produit, le lecteur de YouTube (youtube-nocookie.com) se charge ; avant que vous appuyiez sur lecture, rien n’est chargé depuis YouTube. Ces services peuvent utiliser leurs propres cookies nécessaires.
 Vous pouvez aussi consulter et effacer les cookies dans votre navigateur ; votre panier et votre choix de cookies disparaissent alors aussi.

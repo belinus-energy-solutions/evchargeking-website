@@ -571,3 +571,5 @@ U:share_mail§Compartir por correo electrónico
 U:remind_ok§Opcional: envíame un único recordatorio por correo electrónico si no termino este pedido. Puedo darme de baja cuando quiera.
 U:legal_en§De momento, esta página está disponible en inglés; la traducción al español se publicará próximamente.
 U:bterms_l§Condiciones para empresas
+U:vid_play§Reproducir el vídeo
+U:vid_note§El vídeo se reproduce a través de YouTube; YouTube solo se carga cuando pulsa reproducir.

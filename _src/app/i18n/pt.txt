@@ -571,3 +571,5 @@ U:share_mail§Partilhar por e-mail
 U:remind_ok§Opcional: envie-me um único lembrete por e-mail se eu não concluir esta encomenda. Posso cancelar a subscrição a qualquer momento.
 U:legal_en§Por agora, esta página está disponível em inglês; a tradução para português será publicada em breve.
 U:bterms_l§Condições para empresas
+U:vid_play§Reproduzir o vídeo
+U:vid_note§O vídeo é reproduzido através do YouTube; o YouTube só carrega quando carrega em reproduzir.
