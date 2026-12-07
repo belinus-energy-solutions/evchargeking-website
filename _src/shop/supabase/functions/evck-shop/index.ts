@@ -230,11 +230,13 @@ async function odooOrder(o: any) {
     partner_id: partner, partner_invoice_id: invoice, partner_shipping_id: shipping, team_id: TEAM_WEBSITE, client_order_ref: P.ref,
     carrier_id: P.carrier.id, payment_term_id: 1,
     order_line: [
-      ...P.lines.map((l) => [0, 0, { product_id: l.product_id, product_uom_qty: l.qty, price_unit: l.price_unit, ...(l.noVariant.length ? { product_no_variant_attribute_value_ids: [[6, 0, l.noVariant]] } : {}) }]),
-      [0, 0, { product_id: P.carrier.product_id, name: P.carrier.name, product_uom_qty: 1, price_unit: P.carrier.price_unit, is_delivery: true }],
+      ...P.lines.map((l) => [0, 0, { product_id: l.product_id, product_uom_qty: l.qty, price_unit: l.price_unit, discount: 0, ...(l.noVariant.length ? { product_no_variant_attribute_value_ids: [[6, 0, l.noVariant]] } : {}) }]),
+      [0, 0, { product_id: P.carrier.product_id, name: P.carrier.name, product_uom_qty: 1, price_unit: P.carrier.price_unit, discount: 0, is_delivery: true }],
     ],
   };
   if (P.point) vals.access_point_address = P.point;
+  // the order carries exactly what the customer paid on the webshop: explicit prices and discount 0, so a price list on the customer
+  // in Odoo (e.g. "Installateur", -24%) is not applied on top of the webshop price
   const so = await odoo("sale.order", "create", [vals], { context: { lang: P.lang } });
   await db.from("evck_orders").update({ odoo_id: so }).eq("id", o.id);
   const [rec] = await odoo("sale.order", "read", [[so]], { fields: ["name", "amount_total"] });
