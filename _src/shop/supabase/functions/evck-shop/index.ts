@@ -710,6 +710,59 @@ async function pickingDoc(o: any, pk: any) {
   return { lang: l, buyer: o.totals?.buyer, number: pk.name, ship_date: dmy(pk.date_done), order: o.odoo_name, carrier: pk.carrier_id ? pk.carrier_id[1] : "DPD", tracking: pk.carrier_tracking_ref || "—",
     customer: custBlock(o, l), delivery: delivBlock(o, l), lines, parcels: [D.parcel], remarks: [] };
 }
+// ---- automatic invoice for webshop orders, after Erwin has shipped them ----
+// Runs in the 15-minute document sync. Only for orders that came in through this webshop (evck_orders), paid with real money,
+// confirmed in Odoo, completely delivered (Erwin validated the delivery), with no invoice at all yet (also no draft: then Erwin is on it),
+// and only when the order total in Odoo equals what the customer paid. Anything else is left alone and logged once as invoice_hold.
+// Steps: invoice from the order (Odoo's own "Create invoice" wizard, delivered quantities) -> post -> match with the Mollie payment
+// that the shop booked at checkout -> customers on Peppol get it over Peppol from Odoo; everyone else gets the shop's invoice mail.
+// Switch: private.evck_settings 'auto_invoice' = 'on' (anything else: off).
+let autoOn = { v: false, at: 0 };
+async function autoInvoiceOn() {
+  if (Date.now() - autoOn.at > 60000) { const { data } = await db.rpc("evck_setting", { p_k: "auto_invoice" }); autoOn = { v: data === "on", at: Date.now() }; }
+  return autoOn.v;
+}
+async function holdOnce(o: any, reason: string) {
+  if ((o.events || []).some((e: any) => e.invoice_hold === reason)) return null;
+  await addEvent(o.id, { invoice_hold: reason }); return null;
+}
+async function autoInvoice(o: any, so0: any) {
+  if (o.test || !o.mollie_id || !(await autoInvoiceOn())) return null;
+  const [so] = await odoo("sale.order", "read", [[o.odoo_id]], { fields: ["name", "state", "invoice_status", "invoice_ids", "delivery_status", "amount_total", "partner_invoice_id"] });
+  if (!so || so.state !== "sale" || so.invoice_ids.length || so.invoice_status !== "to invoice") return null;
+  if (so.delivery_status !== "full") return null;                                       // not (completely) shipped yet
+  if (Math.abs(Number(so.amount_total) - Number(o.amount)) > 0.02) return holdOnce(o, `order total ${so.amount_total} differs from paid ${o.amount}`);
+  // Odoo's own "Create invoice" (regular invoice, delivered quantities)
+  const ctx = { context: { active_model: "sale.order", active_ids: [so.id], active_id: so.id } };
+  const wiz = await odoo("sale.advance.payment.inv", "create", [{ advance_payment_method: "delivered", sale_order_ids: [[6, 0, [so.id]]] }], ctx);
+  await odoo("sale.advance.payment.inv", "create_invoices", [[wiz]], ctx);
+  const [after] = await odoo("sale.order", "read", [[so.id]], { fields: ["invoice_ids"] });
+  const draft = (await odoo("account.move", "read", [after.invoice_ids], { fields: ["state", "move_type", "amount_total"] })).find((m: any) => m.move_type === "out_invoice" && m.state === "draft");
+  if (!draft) throw new Error("odoo: no draft invoice created");
+  if (Math.abs(Number(draft.amount_total) - Number(o.amount)) > 0.02) { await addEvent(o.id, { invoice_hold: `draft invoice ${draft.amount_total} differs from paid ${o.amount}; left as draft`, invoice_draft: draft.id }); return null; }
+  await odoo("account.move", "action_post", [[draft.id]]);
+  const [inv] = await odoo("account.move", "read", [[draft.id]], { fields: ["name", "peppol_move_state", "partner_id"] });
+  await addEvent(o.id, { invoice: inv.name, invoice_id: draft.id, auto: true });
+  // match with the Mollie payment booked at checkout (odooBookPayment)
+  try {
+    const payId = [...(o.events || [])].reverse().find((e: any) => e.odoo_payment)?.odoo_payment;
+    if (payId) {
+      const [pay] = await odoo("account.payment", "read", [[payId]], { fields: ["move_id"] });
+      const lines = await odoo("account.move.line", "search_read", [[["move_id", "=", pay.move_id[0]], ["account_id.account_type", "=", "asset_receivable"], ["reconciled", "=", false]]], { fields: ["id"], limit: 1 });
+      if (lines.length) await odoo("account.move", "js_assign_outstanding_line", [[draft.id], lines[0].id]);
+    } else await addEvent(o.id, { invoice_note: "no shop payment found to match; matched by the bank reconciliation" });
+  } catch (e) { await addEvent(o.id, { invoice_match_error: String((e as Error).message).slice(0, 300) }); }
+  // Peppol (Belgian e-invoicing): when the customer can receive it, Odoo sends it; no e-mail from Odoo
+  if (inv.peppol_move_state === "ready") {
+    try {
+      const sctx = { context: { active_model: "account.move", active_ids: [draft.id], active_id: draft.id } };
+      const sw = await odoo("account.move.send", "create", [{ move_ids: [[6, 0, [draft.id]]], checkbox_send_peppol: true, checkbox_send_mail: false, checkbox_download: false }], sctx);
+      await odoo("account.move.send", "action_send_and_print", [[sw]], sctx);
+      await addEvent(o.id, { peppol: draft.id, invoice: inv.name });
+    } catch (e) { await addEvent(o.id, { peppol_error: String((e as Error).message).slice(0, 300) }); }
+  }
+  return inv.name;
+}
 async function docsSyncOrder(o: any) {
   const l = mlang(o.lang), T = MT[l], c = o.customer || {}, name = c.first || c.company || "", done: string[] = [];
   const [so] = await odoo("sale.order", "read", [[o.odoo_id]], { fields: ["name", "invoice_ids", "picking_ids", "state"] });
@@ -727,11 +780,16 @@ async function docsSyncOrder(o: any) {
       return { ...shippedMail(o, so.name, pk), att, note };                        // tracking link set by the Sendcloud module
     })) done.push("shipped:" + pk.name);
   }
+  // automatic invoice once the goods have left (webshop orders only; see autoInvoice)
+  try { const inv = await autoInvoice(o, so); if (inv) { done.push("invoiced:" + inv); so.invoice_ids = (await odoo("sale.order", "read", [[o.odoo_id]], { fields: ["invoice_ids"] }))[0].invoice_ids; } }
+  catch (e) { const msg = String((e as Error).message).slice(0, 300); if (!(o.events || []).some((x: any) => x.invoice_error === msg)) await addEvent(o.id, { invoice_error: msg }); }
   // invoices and credit notes
-  if (so.invoice_ids.length) for (const m of await odoo("account.move", "read", [so.invoice_ids], { fields: ["name", "move_type", "state", "invoice_date", "invoice_date_due", "invoice_origin", "amount_untaxed", "amount_tax", "amount_total", "amount_residual", "payment_state", "payment_reference", "invoice_line_ids", "reversed_entry_id", "ref"] })) {
+  if (so.invoice_ids.length) for (const m of await odoo("account.move", "read", [so.invoice_ids], { fields: ["name", "move_type", "state", "invoice_date", "invoice_date_due", "invoice_origin", "amount_untaxed", "amount_tax", "amount_total", "amount_residual", "payment_state", "payment_reference", "invoice_line_ids", "reversed_entry_id", "ref", "peppol_move_state"] })) {
     if (m.state !== "posted") continue;
-    const beCompany = o.country === "BE" && o.totals?.buyer === "company" && !!o.totals?.vat;      // Peppol from Odoo
-    if (m.move_type === "out_invoice" && !beCompany) {
+    // an invoice that goes (or went) out over Peppol gets no e-mail from the shop
+    // (ready = the customer can receive Peppol, so it is sent that way, by the shop or by Erwin)
+    const peppol = ["ready", "to_send", "processing", "done", "error"].includes(m.peppol_move_state) || (o.events || []).some((e: any) => e.peppol === m.id);
+    if (m.move_type === "out_invoice" && !peppol) {
       if (await mailOnce(o, "invoice:" + m.id, async () => {
         const data = await moveDoc(o, m, "factuur"); const { att, note } = await withDoc(o, "factuur", data);
         const paid = data.status === "paid";
