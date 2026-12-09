@@ -756,7 +756,11 @@ async function autoInvoice(o: any, so0: any) {
   if (inv.peppol_move_state === "ready") {
     try {
       const sctx = { context: { active_model: "account.move", active_ids: [draft.id], active_id: draft.id } };
-      const sw = await odoo("account.move.send", "create", [{ move_ids: [[6, 0, [draft.id]]], checkbox_send_peppol: true, checkbox_send_mail: false, checkbox_download: false }], sctx);
+      // Peppol only: no e-mail from Odoo (so the customer never gets Odoo's PDF next to the Peppol invoice), no download
+      const sw = await odoo("account.move.send", "create", [{ move_ids: [[6, 0, [draft.id]]], checkbox_send_peppol: true, checkbox_send_mail: false, checkbox_download: false, mail_partner_ids: [[6, 0, []]] }], sctx);
+      // check what Odoo actually made of the wizard before sending; anything other than "Peppol only" is not sent (Erwin sends it by hand)
+      const [chk] = await odoo("account.move.send", "read", [[sw]], { fields: ["checkbox_send_peppol", "checkbox_send_mail", "checkbox_download"], ...sctx });
+      if (!chk?.checkbox_send_peppol || chk.checkbox_send_mail || chk.checkbox_download) throw new Error(`send wizard not Peppol-only: ${JSON.stringify(chk)}`);
       await odoo("account.move.send", "action_send_and_print", [[sw]], sctx);
       await addEvent(o.id, { peppol: draft.id, invoice: inv.name });
     } catch (e) { await addEvent(o.id, { peppol_error: String((e as Error).message).slice(0, 300) }); }
