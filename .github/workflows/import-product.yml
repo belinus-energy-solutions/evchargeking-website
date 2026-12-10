@@ -1,0 +1,49 @@
+name: import product photos from Odoo (new products on the site)
+# Fetches the public product photos of the Odoo website for the products listed in P and saves them in img/ in the
+# sizes the site uses: {pid}_0 (list, 760 px), {pid}_big (product page, 1280 px), {pid}_1.. (extra photos, 1024 px).
+# Runs when this file changes (edit P to add a product) or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/import-product.yml"]
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow requests
+      - name: Download and convert
+        run: |
+          python3 - <<'PY'
+          import io, json, requests, pathlib
+          from PIL import Image
+          # product.template id -> extra product.image ids, in the order the Odoo website shows them
+          P = {106: [44]}
+          out = pathlib.Path("img"); rep = {}
+          def get(url):
+              r = requests.get(url, timeout=60)
+              if r.status_code != 200 or not r.headers.get("content-type", "").startswith("image"): raise RuntimeError(f"{r.status_code} {url}")
+              im = Image.open(io.BytesIO(r.content)); im.load()
+              return im
+          def save(im, name, w, rgb=True):
+              im = im.copy()
+              if rgb and im.mode != "RGB":
+                  bg = Image.new("RGB", im.size, (255, 255, 255)); bg.paste(im, mask=im.convert("RGBA").split()[3]); im = bg
+              elif im.mode not in ("RGB", "RGBA"): im = im.convert("RGBA")
+              im.thumbnail((w, w), Image.LANCZOS); f = out / f"{name}.webp"; im.save(f, "WEBP", quality=84, method=6)
+              return [f.name, im.size]
+          for pid, extra in P.items():
+              rep[pid] = []
+              main = get(f"https://evck.odoo.com/web/image/product.template/{pid}/image_1920")
+              rep[pid] += [save(main, f"{pid}_0", 760), save(main, f"{pid}_big", 1280)]
+              for n, i in enumerate(extra, 1):
+                  rep[pid].append(save(get(f"https://evck.odoo.com/web/image/product.image/{i}/image_1920"), f"{pid}_{n}", 1024, rgb=False))
+          print(json.dumps(rep, indent=1))
+          PY
+      - name: Commit
+        run: |
+          git config user.name "Claude"; git config user.email "noreply@anthropic.com"
+          git add img && git commit -m "Product photos from Odoo for new products" && git push || echo "nothing to commit"
